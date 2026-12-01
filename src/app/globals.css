@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  --background: #f7f8fc;
+  --foreground: #17243b;
+  --card: rgba(255, 255, 255, 0.82);
+  --card-foreground: #17243b;
+  --popover: rgba(255, 255, 255, 0.88);
+  --popover-foreground: #17243b;
+  --primary: #17243b;
+  --primary-foreground: #edf4ff;
+  --secondary: #edf4ff;
+  --secondary-foreground: #17243b;
+  --muted: #edf0fa;
+  --muted-foreground: #58657f;
+  --accent: #3478f6;
+  --accent-foreground: #ebf3ff;
+  --destructive: #ef4444;
+  --border: rgba(23, 36, 59, 0.12);
+  --input: rgba(23, 36, 59, 0.06);
+  --ring: rgba(52, 120, 246, 0.4);
+  --radius: 1rem;
+  --shadow-soft: 0 18px 50px rgba(23, 36, 59, 0.08);
+  --electric-blue: #3478f6;
+  --repair-amber: #f4a340;
+  --trust-mint: #36b99a;
+  --navy-900: #17243b;
+  --dark-background: #0b1220;
+  --dark-surface: #151f32;
+}
+
+.dark {
+  --background: #0b1220;
+  --foreground: #edf4ff;
+  --card: rgba(21, 31, 50, 0.9);
+  --card-foreground: #edf4ff;
+  --popover: rgba(21, 31, 50, 0.95);
+  --popover-foreground: #edf4ff;
+  --primary: #edf4ff;
+  --primary-foreground: #17243b;
+  --secondary: #1a2942;
+  --secondary-foreground: #edf4ff;
+  --muted: #132131;
+  --muted-foreground: #a7b7d0;
+  --accent: #3478f6;
+  --accent-foreground: #edf4ff;
+  --destructive: #f87171;
+  --border: rgba(158, 180, 214, 0.18);
+  --input: rgba(158, 180, 214, 0.08);
+  --ring: rgba(52, 120, 246, 0.5);
+  --shadow-soft: 0 18px 50px rgba(2, 7, 13, 0.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply scroll-smooth font-sans;
+    background: var(--background);
+  }
+
+  body {
+    @apply min-h-screen bg-background text-foreground antialiased;
+    font-family: var(--font-geist-sans), sans-serif;
+    background-image:
+      radial-gradient(circle at top, rgba(52, 120, 246, 0.12), transparent 25%),
+      linear-gradient(180deg, rgba(247, 248, 252, 0.9) 0%, rgba(247, 248, 252, 1) 100%);
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(circle at top, rgba(52, 120, 246, 0.2), transparent 28%),
+      linear-gradient(180deg, rgba(11, 18, 32, 1) 0%, rgba(11, 18, 32, 1) 100%);
+  }
+
+  a {
+    @apply text-inherit no-underline;
+  }
+
+  ::selection {
+    background: rgba(52, 120, 246, 0.22);
+  }
+}
