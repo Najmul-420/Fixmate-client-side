@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { getBackendOrigin } from "@/lib/backend-url";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -34,7 +35,7 @@ export async function serverApi<T>(path: string): Promise<T> {
   const requestHeaders = await headers();
   const cookie = requestHeaders.get("cookie");
 
-  const backendOrigin = process.env.FIXMATE_API_URL;
+  const backendOrigin = getBackendOrigin();
   if (!backendOrigin) {
     throw new ApiError("FIXMATE_API_URL is not configured.", 503);
   }

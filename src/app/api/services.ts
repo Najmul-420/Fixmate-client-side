@@ -42,7 +42,9 @@ export interface ServiceQueryParams {
   limit?: number;
 }
 
-const API_URL = process.env.FIXMATE_API_URL;
+import { getBackendOrigin } from "@/lib/backend-url";
+
+const API_URL = getBackendOrigin();
 
 export async function getServicesResponse(
   params: ServiceQueryParams = {},

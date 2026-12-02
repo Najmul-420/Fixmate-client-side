@@ -7,6 +7,7 @@ import {
   isUserRole,
   type UserRole,
 } from "@/lib/user-role";
+import { getBackendOrigin } from "@/lib/backend-url";
 
 export type DashboardUser = {
   id: string;
@@ -22,8 +23,7 @@ export async function getDashboardUserFromHeaders(
   const cookie = requestHeaders.get("cookie");
   if (!cookie) return null;
 
-  const backendOrigin = process.env.FIXMATE_API_URL;
-
+  const backendOrigin = getBackendOrigin();
   if (!backendOrigin) {
     throw new Error(
       "FIXMATE_API_URL is required to verify dashboard sessions.",

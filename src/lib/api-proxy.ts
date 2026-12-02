@@ -1,7 +1,15 @@
+import { getBackendOrigin } from "@/lib/backend-url";
+
 export async function proxyApiRequest(request: Request, pathSegments: string[]) {
-  const configuredOrigin = process.env.FIXMATE_API_URL;
+  const configuredOrigin = getBackendOrigin();
   if (!configuredOrigin) {
-    return Response.json({ error: "FIXMATE_API_URL is not configured." }, { status: 503 });
+    return Response.json(
+      {
+        error:
+          "Backend API is not configured. Set FIXMATE_API_URL to the deployed backend URL.",
+      },
+      { status: 503 },
+    );
   }
 
   let backendOrigin: URL;
