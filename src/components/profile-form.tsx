@@ -1,335 +1,165 @@
-
 "use client";
 
-import * as React from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
+import { toast } from "react-toastify";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-type ProfileFormProps = {
-  name: string;
-  email: string;
-  image?: string | null;
-};
-
-const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
-
-const ALLOWED_IMAGE_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
-export function ProfileForm({
-  name,
-  email,
-  image,
-}: ProfileFormProps) {
+export function ProfileForm() {
+  const [name, setName] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
 
-  const [currentName, setCurrentName] = React.useState(name);
-  const [currentImage, setCurrentImage] = React.useState<string | null>(
-    image ?? null,
-  );
-  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-
-  const [pending, setPending] = React.useState(false);
-  const [error, setError] = React.useState("");
-  const [success, setSuccess] = React.useState("");
-
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const displayedImage = previewUrl ?? currentImage;
-
+  // Load current profile data
   React.useEffect(() => {
-    return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
+    authClient.getSession().then((session) => {
+      const user = session.data?.user;
+      if (user?.name) setName(user.name);
+      if (user?.image) setImage(user.image);
+    });
+  }, []);
 
-  const getInitials = (value: string) => {
-    return (
-      value
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
-        .join("") || "U"
-    );
-  };
-
-  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setError("");
-    setSuccess("");
-
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setError("Please select a JPG, PNG, WEBP, or GIF image.");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_SIZE) {
-      setError("Image must be 2MB or smaller.");
-      event.target.value = "";
-      return;
-    }
-
-    setSelectedFile(file);
-
-    const newPreviewUrl = URL.createObjectURL(file);
-    setPreviewUrl(newPreviewUrl);
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-
-    setError("");
-    setSuccess("");
-
-    const trimmedName = currentName.trim();
-
-    if (!trimmedName) {
-      setError("Please enter your name.");
-      return;
-    }
-
-    if (trimmedName.length < 2) {
-      setError("Name must be at least 2 characters long.");
-      return;
-    }
-
-    setPending(true);
+    setBusy(true);
 
     try {
-      let imageUrl = currentImage;
-
-      // Upload selected image first.
-      if (selectedFile) {
-        const formData = new FormData();
-
-        // Backend expects the field name "image".
-        formData.append("image", selectedFile);
-
-        const uploadResponse = await fetch(
-          "/api/upload/profile-image",
-          {
-            method: "POST",
-            body: formData,
-          },
-        );
-
-        const uploadResult = await uploadResponse.json();
-
-        if (!uploadResponse.ok || !uploadResult.secure_url) {
-          throw new Error(
-            uploadResult.error ||
-              uploadResult.message ||
-              "Image upload failed. Please try again.",
-          );
-        }
-
-        imageUrl = uploadResult.secure_url;
-      }
-
-      // Update profile information.
-      const profileResponse = await fetch("/api/dashboard/profile", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: trimmedName,
-          image: imageUrl,
-        }),
+      const result = await authClient.updateProfile({
+        name: name.trim(),
+        image,
       });
 
-      const profileResult = await profileResponse.json();
-
-      if (!profileResponse.ok || profileResult.success === false) {
-        throw new Error(
-          profileResult.error ||
-            profileResult.message ||
-            "Profile update failed. Please try again.",
+      if (result.error) {
+        toast.error(
+          "Profile update failed. Please try again."
         );
+        return;
       }
 
-      setCurrentName(trimmedName);
-      setCurrentImage(imageUrl);
-      setSelectedFile(null);
-      setPreviewUrl(null);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-
-      setSuccess("Your profile has been updated successfully.");
-
-      // Notify Navbar about the updated profile image.
-      window.dispatchEvent(
-        new CustomEvent("fixmate:profile-updated", {
-          detail: {
-            image: imageUrl,
-          },
-        }),
-      );
-
+      toast.success("Profile updated successfully!");
       router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.",
+    } catch (error) {
+      toast.error(
+        "Profile update failed. Please try again."
       );
     } finally {
-      setPending(false);
-    }
-  };
-
-  const handleReset = () => {
-    setCurrentName(name);
-    setCurrentImage(image ?? null);
-    setSelectedFile(null);
-    setPreviewUrl(null);
-    setError("");
-    setSuccess("");
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      setBusy(false);
     }
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"
-    >
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">
-          Personal information
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Update your profile details and profile photo.
-        </p>
-      </div>
+    <Card className="p-6">
+      <CardHeader>
+        <CardTitle>Update Profile</CardTitle>
+        <CardDescription>
+          Update your name and profile picture.
+        </CardDescription>
+      </CardHeader>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Avatar className="size-20 border border-border">
-          {displayedImage ? (
-            <AvatarImage src={displayedImage} alt={currentName} />
-          ) : null}
-          <AvatarFallback className="text-lg">
-            {getInitials(currentName)}
-          </AvatarFallback>
-        </Avatar>
+      <CardContent className="space-y-4">
+        <form onSubmit={handleSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="name">Full name</Label>
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-foreground">
-            Profile photo
-          </p>
+            <Input
+              id="name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Your full name"
+              minLength={2}
+              maxLength={80}
+              autoComplete="name"
+              required
+            />
+          </div>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={handleImageChange}
-            disabled={pending}
-            className="block w-full max-w-xs text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-medium file:text-primary-foreground hover:file:opacity-90 disabled:opacity-50"
-          />
+          {image ? (
+            <div className="space-y-2">
+              <Label htmlFor="image">Profile photo</Label>
 
-          <p className="text-xs text-muted-foreground">
-            JPG, PNG, WEBP or GIF. Maximum size 2MB.
-          </p>
-        </div>
-      </div>
+              <div className="flex items-center gap-4">
+                <img
+                  src={image}
+                  alt="Profile preview"
+                  className="size-16 rounded-full border border-border object-cover"
+                />
 
-      <div className="space-y-2">
-        <label
-          htmlFor="profile-name"
-          className="text-sm font-medium text-foreground"
-        >
-          Full name
-        </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setImage(null)}
+                  disabled={busy}
+                >
+                  Remove photo
+                </Button>
+              </div>
 
-        <Input
-          id="profile-name"
-          name="name"
-          value={currentName}
-          onChange={(event) => setCurrentName(event.target.value)}
-          placeholder="Enter your full name"
-          disabled={pending}
-          required
-        />
-      </div>
+              <p className="text-xs text-muted-foreground">
+                JPG, PNG, WEBP or GIF. Max 2MB.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="image">Profile photo</Label>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="profile-email"
-          className="text-sm font-medium text-foreground"
-        >
-          Email address
-        </label>
+              <div className="flex items-center gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick:handleBrowse
+                  disabled={busy}
+                >
+                  Upload photo
+                </Button>
 
-        <Input
-          id="profile-email"
-          name="email"
-          type="email"
-          value={email}
-          disabled
-          readOnly
-        />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onload = (f) => setImage(f.target?.result as string);
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="hidden"
+                />
+              </div>
 
-        <p className="text-xs text-muted-foreground">
-          Your email address cannot be changed here.
-        </p>
-      </div>
+              <p className="text-xs text-muted-foreground">
+                JPG, PNG, WEBP or GIF. Max 2MB.
+              </p>
+            </div>
+          )}
 
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-300"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {success ? (
-        <p
-          role="status"
-          className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300"
-        >
-          {success}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving changes..." : "Save changes"}
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={handleReset}
-        >
-          Reset
-        </Button>
-      </div>
-    </form>
+          <Button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] text-white shadow-lg shadow-blue-500/20"
+          >
+            {busy ? "Updating..." : "Save changes"}
+            <svg
+              className="size-4 inline-block align-middle"
+              viewBox="0 0 24 24"
+              strokeWidth={2}
+              stroke="currentColor"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M5 12h3M7 7l5 5 5-5M9 7l-5 5 5 5" />
+            </svg>
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

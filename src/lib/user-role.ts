@@ -1,11 +1,15 @@
-export const userRoles = ["customer", "technician", "admin"] as const;
-
-export type UserRole = (typeof userRoles)[number];
-
-export function isUserRole(value: unknown): value is UserRole {
-  return userRoles.some((role) => role === value);
+export function isUserRole(role?: string): role is "customer" | "technician" | "admin" {
+  return ["customer", "technician", "admin"].includes(role || "");
 }
 
-export function dashboardPathForRole(role: UserRole) {
-  return `/dashboard/${role}`;
+export function dashboardPathForRole(role: "customer" | "technician" | "admin") {
+  switch (role) {
+    case "admin":
+      return "/dashboard/admin";
+    case "technician":
+      return "/dashboard/technician";
+    case "customer":
+    default:
+      return "/dashboard/customer";
+  }
 }

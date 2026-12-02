@@ -1,37 +1,210 @@
-import { DashboardShell } from "@/components/dashboard-shell";
-import { DashboardDataError } from "@/components/dashboard-states";
-import { TechnicianRequestsBoard } from "@/components/technician-requests-board";
-import { requireDashboardUser } from "@/lib/dashboard-auth";
-import type { BookingRecord } from "@/lib/bookings";
-import { serverApi } from "@/lib/server-api";
+"use client";
 
-export const instant = false;
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
-export default async function TechnicianRequestsPage() {
-  const user = await requireDashboardUser("technician");
+export default function TechnicianRequestsPage() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [searchParams] = useSearchParams();
 
-  let bookings: BookingRecord[] = [];
-  let loadError = false;
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
 
-  try {
-    const response = await serverApi<{ data: BookingRecord[] }>("/api/bookings/assigned");
-    bookings = response.data ?? [];
-  } catch {
-    loadError = true;
-  }
+  const [statusFilter, setStatusFilter] = useState(
+    searchParams.get("status") || "all"
+  );
+
+  useEffect(() => {
+    loadBookings();
+  }, [statusFilter]);
+
+  const loadBookings = async () => {
+    try {
+      const response = await fetch(
+        `/api/bookings/technician?status=${statusFilter}`,
+        {
+          credentials: "include",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load bookings");
+      }
+
+      const result = await response.json();
+      setBookings(result.data);
+      setPagination({
+        page: 1,
+        limit: 10,
+        total: result.total,
+        totalPages: Math.ceil(result.total / 10),
+      });
+    } catch (error) {
+      toast.error("Failed to load bookings");
+      console.error(error);
+    }
+  };
+
+  useEffect(() => {
+    // Update URL when status filter changes
+    const params = new URLSearchParams(searchParams.toString());
+    if (statusFilter !== "all") {
+      params.set("status", statusFilter);
+    } else {
+      params.delete("status");
+    }
+    router.push(`?${params.toString()}`, { scroll: false });
+  }, [statusFilter, searchParams]);
 
   return (
-    <DashboardShell
-      user={user}
-      activeHref="/dashboard/technician/requests"
-      title="Booking requests"
-      description="Requests for your services. Accept, start, and complete work — only you can advance your own requests."
-    >
-      {loadError ? (
-        <DashboardDataError feature="Booking requests" />
-      ) : (
-        <TechnicianRequestsBoard bookings={bookings} />
-      )}
-    </DashboardShell>
+    <div className="min-h-screen bg-background text-foreground">
+      <Card className="p-6">
+        <CardHeader>
+          <CardTitle>Service Requests</CardTitle>
+          <CardDescription>Pending and active service requests</CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {/* Status Filter */}
+          <div className="flex gap-2">
+            <Button
+              variant={statusFilter === "all" ? "default" : "outline"}
+              onClick={() => setStatusFilter("all")}
+              className="flex-1 py-2 rounded"
+            >
+              All
+            </Button>
+
+            {["requested", "accepted", "in-progress", "completed", "rejected", "cancelled"].map(
+              (status) => (
+                <Button
+                  key={status}
+                  variant={status === statusFilter ? "default" : "outline"}
+                  onClick={() => setStatusFilter(status)}
+                  className="flex-1 py-2 rounded"
+                >
+                  {status}
+                </Button>
+              )
+            )}
+          </div>
+
+          {/* Bookings List */}
+          {statusFilter !== "all" ? (
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm text-muted-foreground">
+                {bookings.length} request(s)
+              </span>
+            </div>
+          ) : null}
+
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Customer</TableCell>
+                <TableCell>Service</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Date</TableCell>
+                <TableCell>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {bookings.map((booking) => (
+                <TableRow key={booking.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      {booking.customerName ? (
+                        <div>
+                          <span className="font-medium">{booking.customerName}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {booking.customerEmail}
+                          </span>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      {booking.serviceImage ? (
+                        <img
+                          src={booking.serviceImage}
+                          alt={booking.serviceTitle}
+                          className="size-4 rounded"
+                        />
+                      ) : (
+                        <div className="size-4 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">—</div>
+                      )}
+
+                      <span className="font-medium line-clamp-1">{booking.serviceTitle || "—"}</span>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <Badge
+                      variant={
+                        booking.status === "requested"
+                          ? "secondary"
+                          : booking.status === "accepted"
+                            ? "default"
+                            : booking.status === "in-progress"
+                              ? "secondary"
+                              : booking.status === "completed"
+                                ? "success"
+                                : booking.status === "rejected"
+                                  ? "destructive"
+                                  : booking.status === "cancelled"
+                                    ? "muted"
+                                    : "default"
+                      }
+                    >
+                      {booking.status}
+                    </Badge>
+                  </TableCell>
+
+                  <TableCell>
+                    {booking.preferredDate ? new Date(booking.preferredDate).toLocaleDateString() : "—"}
+                  </TableCell>
+
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-xs p-1"
+                    >
+                      <Link
+                        href={`/dashboard/technician/requests/${booking.id}`}
+                        className="text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        View
+                      </Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {bookings.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground p-6">
+                    {statusFilter === "all"
+                      ? "No service requests found."
+                      : `No ${statusFilter} requests found.`}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
