@@ -24,7 +24,6 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useRouter } from "next/navigation";
 import { authClient, type AuthSessionUser } from "@/lib/auth-client";
-import { toast } from "react-toastify";
 
 export function DashboardShell({
   children,
@@ -42,6 +41,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const isActiveHref = (href: string) => (activeHref ?? pathname) === href;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [signOutError, setSignOutError] = useState("");
@@ -296,7 +296,7 @@ export function DashboardShell({
               <Link
                 href="/"
                 onClick={() => setIsSidebarOpen(false)}
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-muted hover:text-foreground ${isActiveHref("/") ? "bg-muted text-foreground" : "text-muted-foreground"}`}
               >
                 <LayoutDashboard className="size-4" /> Home
               </Link>
@@ -305,7 +305,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/admin"
                   onClick={() => setIsSidebarOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-muted hover:text-foreground ${isActiveHref("/dashboard/admin") ? "bg-muted text-foreground" : "text-muted-foreground"}`}
                 >
                   <LayoutDashboard className="size-4" /> Admin
                 </Link>
@@ -313,7 +313,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/technician"
                   onClick={() => setIsSidebarOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-muted hover:text-foreground ${isActiveHref("/dashboard/technician") ? "bg-muted text-foreground" : "text-muted-foreground"}`}
                 >
                   <LayoutDashboard className="size-4" /> Technician
                 </Link>
@@ -321,7 +321,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/customer"
                   onClick={() => setIsSidebarOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-muted hover:text-foreground ${isActiveHref("/dashboard/customer") ? "bg-muted text-foreground" : "text-muted-foreground"}`}
                 >
                   <LayoutDashboard className="size-4" /> Dashboard
                 </Link>
@@ -330,7 +330,7 @@ export function DashboardShell({
               <Link
                 href="/dashboard/profile"
                 onClick={() => setIsSidebarOpen(false)}
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-muted hover:text-foreground ${isActiveHref("/dashboard/profile") ? "bg-muted text-foreground" : "text-muted-foreground"}`}
               >
                 <UserRound className="size-4" /> Profile
               </Link>
