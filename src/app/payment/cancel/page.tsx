@@ -1,6 +1,10 @@
+"use client";
+
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
+
+import { Button } from "@/components/ui/button";
 
 export default function PaymentCancelPage() {
   const router = useRouter();

@@ -17,6 +17,10 @@ export interface Service {
   technicianImage?: string | null;
   technicianBio?: string | null;
   technicianArea?: string | null;
+  // Aliases used by some dashboard views.
+  basePrice?: number;
+  estimatedDuration?: string;
+  approvalStatus?: "pending" | "approved" | "rejected";
 }
 
 export interface ServicesResponse {

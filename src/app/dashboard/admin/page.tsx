@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 
 import { listAdminUsers, listAdminBookings, listAdminPayments } from "@/lib/dashboard-api";
@@ -15,8 +14,6 @@ import { usePathname } from "next/navigation";
 
 export default function AdminDashboard() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   // Users table
   const [users, setUsers] = useState<any[]>([]);
@@ -45,7 +42,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadUsers(1);
-  }, [setSearchParams]);
+  }, []);
 
   // Bookings table
   const [bookings, setBookings] = useState<any[]>([]);
@@ -74,7 +71,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadBookings(1);
-  }, [setSearchParams]);
+  }, []);
 
   // Payments table
   const [payments, setPayments] = useState<any[]>([]);
@@ -103,14 +100,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadPayments(1);
-  }, [setSearchParams]);
-
-  // Sync URL params when state changes
-  useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    // Could add filtering here
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [searchParams]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -183,15 +173,15 @@ export default function AdminDashboard() {
               </div>
 
               <Table>
-                <TableHead>
+                <TableHeader>
                   <TableRow>
-                    <TableCell>Name</TableCell>
-                    <TableCell>Email</TableCell>
-                    <TableCell>Role</TableCell>
-                    <TableCell>Plan</TableCell>
-                    <TableCell>Actions</TableCell>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                </TableHead>
+                </TableHeader>
                 <TableBody>
                   {users.map((user) => (
                     <TableRow key={user.id}>
@@ -248,7 +238,7 @@ export default function AdminDashboard() {
                         ...prev,
                         page: Math.max(1, prev.page - 1),
                       }))}
-                      disabled={prev.page <= 1}
+                      disabled={usersPagination.page <= 1}
                     >
                       Prev
                     </Button>
@@ -266,14 +256,14 @@ export default function AdminDashboard() {
                         ...prev,
                         page: Math.min(usersPagination.totalPages, prev.page + 1),
                       }))}
-                      disabled={prev.page >= usersPagination.totalPages}
+                      disabled={usersPagination.page >= usersPagination.totalPages}
                     >
                       Next
                     </Button>
                   )}
                 </div>
               )}
-            </div>
+            </CardContent>
           </Card>
 
           {/* Bookings Section */}
@@ -289,15 +279,15 @@ export default function AdminDashboard() {
               </div>
 
               <Table>
-                <TableHead>
+                <TableHeader>
                   <TableRow>
-                    <TableCell>Customer</TableCell>
-                    <TableCell>Service</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Technician</TableCell>
-                    <TableCell>Amount</TableCell>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Service</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Technician</TableHead>
+                    <TableHead>Amount</TableHead>
                   </TableRow>
-                </TableHead>
+                </TableHeader>
                 <TableBody>
                   {bookings.map((booking) => (
                     <TableRow key={booking.id}>
@@ -353,15 +343,15 @@ export default function AdminDashboard() {
               </div>
 
               <Table>
-                <TableHead>
+                <TableHeader>
                   <TableRow>
-                    <TableCell>Booking ID</TableCell>
-                    <TableCell>Customer</TableCell>
-                    <TableCell>Amount</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Date</TableCell>
+                    <TableHead>Booking ID</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
                   </TableRow>
-                </TableHead>
+                </TableHeader>
                 <TableBody>
                   {payments.map((payment) => (
                     <TableRow key={payment.id}>

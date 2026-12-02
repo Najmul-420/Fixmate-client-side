@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 
-import { usePathname, useSearchParams as useSearchParamsHook } from "next/navigation";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export default function CustomerBookingsPage() {
   const pathname = usePathname();
   const router = useRouter();
-  const [searchParams] = useSearchParamsHook();
+  const searchParams = useSearchParams();
 
   const [bookings, setBookings] = useState<any[]>([]);
   const [pagination, setPagination] = useState({
@@ -57,14 +60,13 @@ export default function CustomerBookingsPage() {
 
   useEffect(() => {
     // Update URL when status filter changes
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams();
     if (statusFilter !== "all") {
       params.set("status", statusFilter);
-    } else {
-      params.delete("status");
     }
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [statusFilter, searchParams]);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [statusFilter, pathname, router]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -109,16 +111,16 @@ export default function CustomerBookingsPage() {
           ) : null}
 
           <Table>
-            <TableHead>
+            <TableHeader>
               <TableRow>
-                <TableCell>Service</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Technician</TableCell>
-                <TableCell>Date</TableCell>
-                <TableCell>Amount</TableCell>
-                <TableCell>Actions</TableCell>
+                <TableHead>Service</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Technician</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
-            </TableHead>
+            </TableHeader>
             <TableBody>
               {bookings.map((booking) => (
                 <TableRow key={booking.id}>

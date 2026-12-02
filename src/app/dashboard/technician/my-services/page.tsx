@@ -2,16 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 
 import { listServices } from "@/lib/services";
 import { Service } from "@/app/api/services";
 
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+
 export default function TechnicianMyServicesPage() {
   const pathname = usePathname();
   const router = useRouter();
-  const [searchParams, setSearchParamsLocal] = useSearchParams();
+  const searchParams = useSearchParams();
 
   // State for filter/sync with URL
   const [category, setCategory] = useState(searchParams.get("category") || "");
@@ -21,17 +25,14 @@ export default function TechnicianMyServicesPage() {
 
   // Sync URL params when state changes
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams();
     if (category) params.set("category", category);
-    else params.delete("category");
     if (serviceMode) params.set("serviceMode", serviceMode);
-    else params.delete("serviceMode");
     if (sort) params.set("sort", sort);
-    else params.delete("sort");
     if (search) params.set("search", search);
-    else params.delete("search");
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [category, serviceMode, sort, search, searchParams]);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [category, serviceMode, sort, search, pathname, router]);
 
   const [services, setServices] = useState<Service[]>([]);
   const [pagination, setPagination] = useState({
@@ -86,13 +87,6 @@ export default function TechnicianMyServicesPage() {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setSearchParamsLocal((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value) p.set("search", e.target.value);
-                    else p.delete("search");
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="flex-1 py-2 px-3 rounded border border-border placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-ring"
               />
@@ -103,13 +97,6 @@ export default function TechnicianMyServicesPage() {
                 value={category || "All"}
                 onChange={(e) => {
                   setCategory(e.target.value);
-                  setSearchParamsLocal((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value === "All") p.delete("category");
-                    else p.set("category", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >
@@ -125,13 +112,6 @@ export default function TechnicianMyServicesPage() {
                 value={serviceMode || "All"}
                 onChange={(e) => {
                   setServiceMode(e.target.value);
-                  setSearchParamsLocal((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value === "All") p.delete("serviceMode");
-                    else p.set("serviceMode", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >
@@ -146,12 +126,6 @@ export default function TechnicianMyServicesPage() {
                 value={sort || "newest"}
                 onChange={(e) => {
                   setSort(e.target.value);
-                  setSearchParamsLocal((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    p.set("sort", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >

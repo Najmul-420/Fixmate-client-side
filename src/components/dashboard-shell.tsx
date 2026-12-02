@@ -3,18 +3,41 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LogOut, Menu, X } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  UserRound,
+  Wrench,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
+import { authClient, type AuthSessionUser } from "@/lib/auth-client";
 import { toast } from "react-toastify";
 
 export function DashboardShell({
   children,
   title,
+  user,
+  activeHref,
+  description,
 }: {
   children: React.ReactNode;
   title: string;
+  user?: unknown;
+  activeHref?: string;
+  description?: string;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,14 +54,13 @@ export function DashboardShell({
     refetch();
   }, [isPending, refetch]);
 
-  const sessionUser = session?.user;
+  const sessionUser = session?.user as AuthSessionUser | undefined;
 
   const handleSignOut = async () => {
     setSignOutError("");
     try {
       const result = await authClient.signOut();
       if (result.error) throw result.error;
-      setProfileImage(null);
       router.replace("/");
       router.refresh();
     } catch (error) {
@@ -234,7 +256,7 @@ export function DashboardShell({
             )}
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Mobile Sidebar */}
       {sessionUser && (
@@ -332,6 +354,28 @@ export function DashboardShell({
         {children}
       </main>
     </div>
+  );
+}
+
+// RoleBadge component moved from site-header.tsx
+function RoleBadge({ role }: { role?: string }) {
+  const known = role === "admin" || role === "technician" || role === "customer";
+  const label = known ? role[0].toUpperCase() + role.slice(1) : "Role unavailable";
+
+  const colorClass =
+    role === "technician"
+      ? "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+      : role === "admin"
+        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        : "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-200";
+
+  return (
+    <Badge
+      variant="outline"
+      className={`rounded-full px-2 py-0.5 text-[10px] ${colorClass}`}
+    >
+      {label}
+    </Badge>
   );
 }
 

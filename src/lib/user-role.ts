@@ -1,8 +1,10 @@
-export function isUserRole(role?: string): role is "customer" | "technician" | "admin" {
+export type UserRole = "customer" | "technician" | "admin";
+
+export function isUserRole(role?: string): role is UserRole {
   return ["customer", "technician", "admin"].includes(role || "");
 }
 
-export function dashboardPathForRole(role: "customer" | "technician" | "admin") {
+export function dashboardPathForRole(role: UserRole) {
   switch (role) {
     case "admin":
       return "/dashboard/admin";

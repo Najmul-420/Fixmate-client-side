@@ -1,32 +1,46 @@
+"use client";
+
 import { useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 
+import { Button } from "@/components/ui/button";
+
 export default function PaymentSuccessPage() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
 
   useEffect(() => {
-    if (sessionId) {
-      // Verify the payment with the server
-      fetch(`/api/payments/verify?session_id=${sessionId}`, {
-        method: "GET",
-        credentials: "include",
+    if (!sessionId) return;
+
+    let cancelled = false;
+
+    // Verify the payment with the server
+    fetch(`/api/payments/verify?session_id=${encodeURIComponent(sessionId)}`, {
+      method: "GET",
+      credentials: "include",
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+
+        if (data.data?.status === "paid") {
+          toast.success("Payment successful! Your booking is now confirmed.");
+          router.replace("/dashboard/customer/bookings");
+        } else {
+          toast.info("Payment is still processing. Check your bookings shortly.");
+        }
       })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.data?.status === "paid") {
-            toast.success("Payment successful! Your booking is now confirmed.");
-            const router = useRouter();
-            router.replace("/dashboard/customer/bookings");
-          }
-        })
-        .catch((err) => {
-          console.error("Payment verification failed:", err);
-          toast.error("Payment verification failed. Please contact support.");
-        });
-    }
-  }, [sessionId]);
+      .catch((err) => {
+        console.error("Payment verification failed:", err);
+        toast.error("Payment verification failed. Please contact support.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, router]);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
@@ -39,9 +53,7 @@ export default function PaymentSuccessPage() {
             stroke="currentColor"
             fill="none"
           >
-            <path d="M12 2v20M2 12h20M4.93 4.93l2.83 2.83a1 1 0 0 1 0 1.41l-2.83 2.83a1 1 0 0 1-1.41 0l2.83-2.83a1 1 0 0 1 0-1.41z" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
+            <path d="M20 6 9 17l-5-5" />
           </svg>
         </div>
 
@@ -54,7 +66,8 @@ export default function PaymentSuccessPage() {
         </p>
 
         <Button
-          onClick:()
+          onClick={() => router.replace("/dashboard/customer/bookings")}
+          className="mt-6"
         >
           Go to Dashboard
         </Button>

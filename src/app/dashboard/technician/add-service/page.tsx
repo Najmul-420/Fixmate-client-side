@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export default function TechnicianAddServicePage() {
       toast.success("Service submitted successfully! Pending approval.");
       router.replace("/dashboard/technician/my-services");
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error instanceof Error ? error.message : "Failed to create service");
     } finally {
       setBusy(false);
     }
@@ -75,7 +76,7 @@ export default function TechnicianAddServicePage() {
         <CardHeader>
           <CardTitle>Add New Service</CardTitle>
           <CardDescription>Submit a new repair service for approval</CardDescription>
-        </Header>
+        </CardHeader>
 
         <CardContent className="space-y-4">
           <form onSubmit={handleSubmit}>
@@ -168,7 +169,7 @@ export default function TechnicianAddServicePage() {
 
             <div>
               <Label>Description</Label>
-              <Input
+              <Textarea
                 name="description"
                 value={formData.description}
                 onChange={handleChange}

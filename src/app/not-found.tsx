@@ -1,11 +1,6 @@
 "use client";
 
-import { Metadata } from "next";
-
-export const metadata: Metadata = {
-  title: "FixMate | Page Not Found",
-  description: "The page you are looking for does not exist.",
-};
+import { Button } from "@/components/ui/button";
 
 export default function NotFoundPage() {
   return (

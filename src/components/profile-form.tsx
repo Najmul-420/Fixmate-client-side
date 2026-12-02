@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "react-toastify";
@@ -8,46 +8,84 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/theme-toggle";
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export function ProfileForm() {
   const [name, setName] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   // Load current profile data
-  React.useEffect(() => {
+  useEffect(() => {
+    let cancelled = false;
+
     authClient.getSession().then((session) => {
+      if (cancelled) return;
       const user = session.data?.user;
       if (user?.name) setName(user.name);
       if (user?.image) setImage(user.image);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const handleFile = async (file: File) => {
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Image must be 2MB or smaller.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch("/api/upload/profile-image", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error("Image upload failed.");
+      }
+
+      const data = (await response.json()) as { secure_url?: unknown };
+      if (typeof data.secure_url !== "string") {
+        throw new Error("Image upload failed.");
+      }
+
+      setImage(data.secure_url);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Image upload failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
 
     try {
-      const result = await authClient.updateProfile({
+      const result = await authClient.updateUser({
         name: name.trim(),
         image,
       });
 
       if (result.error) {
-        toast.error(
-          "Profile update failed. Please try again."
-        );
+        toast.error("Profile update failed. Please try again.");
         return;
       }
 
       toast.success("Profile updated successfully!");
       router.refresh();
     } catch (error) {
-      toast.error(
-        "Profile update failed. Please try again."
-      );
+      toast.error("Profile update failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -114,22 +152,23 @@ export function ProfileForm() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick:handleBrowse
+                  onClick={() => fileInputRef.current?.click()}
                   disabled={busy}
                 >
                   Upload photo
                 </Button>
 
                 <input
+                  ref={fileInputRef}
+                  id="image"
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
                     if (file) {
-                      const reader = new FileReader();
-                      reader.onload = (f) => setImage(f.target?.result as string);
-                      reader.readAsDataURL(file);
+                      void handleFile(file);
                     }
+                    event.target.value = "";
                   }}
                   className="hidden"
                 />
@@ -144,7 +183,7 @@ export function ProfileForm() {
           <Button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] text-white shadow-lg shadow-blue-500/20"
+            className="mt-4 w-full rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] text-white shadow-lg shadow-blue-500/20"
           >
             {busy ? "Updating..." : "Save changes"}
             <svg
@@ -155,7 +194,7 @@ export function ProfileForm() {
               fill="none"
               aria-hidden="true"
             >
-              <path d="M5 12h3M7 7l5 5 5-5M9 7l-5 5 5 5" />
+              <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </Button>
         </form>

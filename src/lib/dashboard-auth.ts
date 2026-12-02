@@ -67,6 +67,7 @@ export async function getDashboardUserFromHeaders(
     !("email" in user) ||
     typeof user.email !== "string" ||
     !("role" in user) ||
+    typeof user.role !== "string" ||
     !isUserRole(user.role)
   ) {
     return null;

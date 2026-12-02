@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 
+import { Button } from "@/components/ui/button";
+
 export default function ErrorPage({
   error,
   errorInfo,

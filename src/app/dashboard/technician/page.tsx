@@ -18,7 +18,7 @@ import { usePathname } from "next/navigation";
 export default function TechnicianDashboard() {
   const pathname = usePathname();
   const router = useRouter();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const searchParams = useSearchParams();
 
   // State for filter/sync with URL
   const [category, setCategory] = useState(searchParams.get("category") || "");
@@ -28,17 +28,14 @@ export default function TechnicianDashboard() {
 
   // Sync URL params when state changes
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams();
     if (category) params.set("category", category);
-    else params.delete("category");
     if (serviceMode) params.set("serviceMode", serviceMode);
-    else params.delete("serviceMode");
     if (sort) params.set("sort", sort);
-    else params.delete("sort");
     if (search) params.set("search", search);
-    else params.delete("search");
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [category, serviceMode, sort, search, searchParams]);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [category, serviceMode, sort, search, pathname, router]);
 
   const [services, setServices] = useState<Service[]>([]);
   const [pagination, setPagination] = useState({
@@ -93,13 +90,6 @@ export default function TechnicianDashboard() {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setSearchParams((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value) p.set("search", e.target.value);
-                    else p.delete("search");
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="flex-1 py-2 px-3 rounded border border-border placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-ring"
               />
@@ -110,13 +100,6 @@ export default function TechnicianDashboard() {
                 value={category || "All"}
                 onChange={(e) => {
                   setCategory(e.target.value);
-                  setSearchParams((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value === "All") p.delete("category");
-                    else p.set("category", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >
@@ -132,13 +115,6 @@ export default function TechnicianDashboard() {
                 value={serviceMode || "All"}
                 onChange={(e) => {
                   setServiceMode(e.target.value);
-                  setSearchParams((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    if (e.target.value === "All") p.delete("serviceMode");
-                    else p.set("serviceMode", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >
@@ -153,12 +129,6 @@ export default function TechnicianDashboard() {
                 value={sort || "newest"}
                 onChange={(e) => {
                   setSort(e.target.value);
-                  setSearchParams((prev) => {
-                    const p = new URLSearchParams(prev.toString());
-                    p.set("sort", e.target.value);
-                    return p;
-                  });
-                  loadServices(1);
                 }}
                 className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
               >
@@ -232,27 +202,22 @@ export default function TechnicianDashboard() {
 
           {/* Action buttons for adding new service */}
           <div className="mt-6">
-            <Button
-              asChild
-              className="w-full justify-center"
+            <Link
+              href="/dashboard/technician/add-service"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
-              <Link
-                href="/dashboard/technician/add-service"
-                className="flex items-center justify-center rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] text-white px-4 py-2 text-sm font-medium hover:opacity-90 transition-opacity"
+              Add New Service
+              <svg
+                className="size-4 inline-block align-middle"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+                stroke="currentColor"
+                fill="none"
+                aria-hidden="true"
               >
-                Add New Service
-                <svg
-                  className="size-4 inline-block align-middle"
-                  viewBox="0 0 24 24"
-                  strokeWidth={2}
-                  stroke="currentColor"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </Link>
-            </Button>
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </Link>
           </div>
         </CardContent>
       </Card>
