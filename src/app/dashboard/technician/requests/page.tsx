@@ -1,214 +1,95 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "react-toastify";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { DashboardDataError } from "@/components/dashboard-states";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { TechnicianRequestsBoard } from "@/components/technician-requests-board";
+import { requireDashboardUser } from "@/lib/dashboard-auth";
+import type { BookingRecord } from "@/lib/bookings";
+import { serverApi } from "@/lib/server-api";
 
-export default function TechnicianRequestsPage() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export const instant = false;
 
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
+type BookingsResponse = {
+  data?: BookingRecord[];
+  total?: number;
+};
 
-  const [statusFilter, setStatusFilter] = useState(
-    searchParams.get("status") || "all"
-  );
+type SearchParams = Record<string, string | string[] | undefined>;
 
-  useEffect(() => {
-    loadBookings();
-  }, [statusFilter]);
+const filters = [
+  { key: "all", label: "All" },
+  { key: "requested", label: "Requested" },
+  { key: "accepted", label: "Accepted" },
+  { key: "in-progress", label: "In Progress" },
+  { key: "completed", label: "Completed" },
+  { key: "rejected", label: "Rejected" },
+  { key: "cancelled", label: "Cancelled" },
+];
 
-  const loadBookings = async () => {
-    try {
-      const response = await fetch(
-        `/api/bookings/technician?status=${statusFilter}`,
-        {
-          credentials: "include",
-        }
-      );
+export default async function TechnicianRequestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const user = await requireDashboardUser("technician");
+  const raw = await searchParams;
+  const requested =
+    typeof raw.status === "string" ? raw.status.toLowerCase() : "all";
+  const status = filters.some((filter) => filter.key === requested)
+    ? requested
+    : "all";
 
-      if (!response.ok) {
-        throw new Error("Failed to load bookings");
-      }
+  let bookings: BookingRecord[] = [];
+  let loadFailed = false;
 
-      const result = await response.json();
-      setBookings(result.data);
-      setPagination({
-        page: 1,
-        limit: 10,
-        total: result.total,
-        totalPages: Math.ceil(result.total / 10),
-      });
-    } catch (error) {
-      toast.error("Failed to load bookings");
-      console.error(error);
-    }
-  };
-
-  useEffect(() => {
-    // Update URL when status filter changes
-    const params = new URLSearchParams();
-    if (statusFilter !== "all") {
-      params.set("status", statusFilter);
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [statusFilter, pathname, router]);
+  try {
+    const response = await serverApi<BookingsResponse>(
+      `/api/bookings/technician${status === "all" ? "" : `?status=${status}`}`,
+    );
+    bookings = response.data ?? [];
+  } catch (error) {
+    console.error("Failed to load technician requests.", error);
+    loadFailed = true;
+  }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Card className="p-6">
-        <CardHeader>
-          <CardTitle>Service Requests</CardTitle>
-          <CardDescription>Pending and active service requests</CardDescription>
-        </CardHeader>
+    <DashboardShell
+      user={user}
+      activeHref="/dashboard/technician/requests"
+      title="Service requests"
+      description="Accept or reject new requests, start work, and confirm the final amount when a job is complete."
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+          {filters.map((filter) => {
+            const active = status === filter.key;
+            const href =
+              filter.key === "all"
+                ? "/dashboard/technician/requests"
+                : `/dashboard/technician/requests?status=${filter.key}`;
 
-        <CardContent className="space-y-4">
-          {/* Status Filter */}
-          <div className="flex gap-2">
-            <Button
-              variant={statusFilter === "all" ? "default" : "outline"}
-              onClick={() => setStatusFilter("all")}
-              className="flex-1 py-2 rounded"
-            >
-              All
-            </Button>
+            return (
+              <Link
+                key={filter.key}
+                href={href}
+                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-border bg-card/80 text-muted-foreground hover:border-blue-500/40 hover:text-foreground"
+                }`}
+              >
+                {filter.label}
+              </Link>
+            );
+          })}
+        </div>
 
-            {["requested", "accepted", "in-progress", "completed", "rejected", "cancelled"].map(
-              (status) => (
-                <Button
-                  key={status}
-                  variant={status === statusFilter ? "default" : "outline"}
-                  onClick={() => setStatusFilter(status)}
-                  className="flex-1 py-2 rounded"
-                >
-                  {status}
-                </Button>
-              )
-            )}
-          </div>
-
-          {/* Bookings List */}
-          {statusFilter !== "all" ? (
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm text-muted-foreground">
-                {bookings.length} request(s)
-              </span>
-            </div>
-          ) : null}
-
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Service</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {bookings.map((booking) => (
-                <TableRow key={booking.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      {booking.customerName ? (
-                        <div>
-                          <span className="font-medium">{booking.customerName}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {booking.customerEmail}
-                          </span>
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      {booking.serviceImage ? (
-                        <img
-                          src={booking.serviceImage}
-                          alt={booking.serviceTitle}
-                          className="size-4 rounded"
-                        />
-                      ) : (
-                        <div className="size-4 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">—</div>
-                      )}
-
-                      <span className="font-medium line-clamp-1">{booking.serviceTitle || "—"}</span>
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge
-                      variant={
-                        booking.status === "requested"
-                          ? "secondary"
-                          : booking.status === "accepted"
-                            ? "default"
-                            : booking.status === "in-progress"
-                              ? "secondary"
-                              : booking.status === "completed"
-                                ? "success"
-                                : booking.status === "rejected"
-                                  ? "destructive"
-                                  : booking.status === "cancelled"
-                                    ? "muted"
-                                    : "default"
-                      }
-                    >
-                      {booking.status}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell>
-                    {booking.preferredDate ? new Date(booking.preferredDate).toLocaleDateString() : "—"}
-                  </TableCell>
-
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-xs p-1"
-                    >
-                      <Link
-                        href={`/dashboard/technician/requests/${booking.id}`}
-                        className="text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        View
-                      </Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {bookings.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground p-6">
-                    {statusFilter === "all"
-                      ? "No service requests found."
-                      : `No ${statusFilter} requests found.`}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+        {loadFailed ? (
+          <DashboardDataError feature="Service requests" />
+        ) : (
+          <TechnicianRequestsBoard bookings={bookings} />
+        )}
+      </div>
+    </DashboardShell>
   );
 }
