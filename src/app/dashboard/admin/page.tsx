@@ -1,386 +1,367 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { toast } from "react-toastify";
+import {
+  ArrowRight,
+  BadgeCheck,
+  CalendarClock,
+  CreditCard,
+  Layers,
+  ShieldCheck,
+  Users,
+  Wrench,
+} from "lucide-react";
 
-import { listAdminUsers, listAdminBookings, listAdminPayments } from "@/lib/dashboard-api";
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableHeader, TableBody, TableRow, TableCell, TableHead } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { DashboardShell } from "@/components/dashboard-shell";
+import {
+  BarChart,
+  ProfileCard,
+  RevenueCard,
+  StatCard,
+} from "@/components/dashboard-stats";
 import { Badge } from "@/components/ui/badge";
-import { usePathname } from "next/navigation";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { requireDashboardUser } from "@/lib/dashboard-auth";
+import { bookingStatusLabels, type BookingStatus } from "@/lib/bookings";
+import { serverApi } from "@/lib/server-api";
 
-export default function AdminDashboard() {
-  const pathname = usePathname();
+export const instant = false;
 
-  // Users table
-  const [users, setUsers] = useState<any[]>([]);
-  const [usersPagination, setUsersPagination] = useState({
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 0,
-  });
+type AdminStats = {
+  totalUsers?: number;
+  totalTechnicians?: number;
+  pendingServices?: number;
+  totalServices?: number;
+  totalRevenue?: number;
+  bookingCounts?: Record<string, number>;
+  paymentCounts?: Record<string, number>;
+};
 
-  const loadUsers = async (page = 1) => {
-    try {
-      const result = await listAdminUsers({ page, limit: 20 });
-      setUsers(result.data);
-      setUsersPagination({
-        page: result.pagination.page,
-        limit: result.pagination.limit,
-        total: result.pagination.total,
-        totalPages: result.pagination.totalPages,
-      });
-    } catch (error) {
-      toast.error("Failed to load users");
-      console.error(error);
-    }
-  };
+type StatsResponse = { data?: AdminStats };
 
-  useEffect(() => {
-    loadUsers(1);
-  }, []);
+type AdminBooking = {
+  id: string;
+  serviceTitle?: string;
+  customerName?: string;
+  technicianName?: string;
+  status?: string;
+  finalAmount?: number | null;
+  paymentStatus?: string;
+  createdAt?: string | null;
+};
 
-  // Bookings table
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [bookingsPagination, setBookingsPagination] = useState({
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 0,
-  });
+type BookingsResponse = { data?: AdminBooking[]; total?: number };
 
-  const loadBookings = async (page = 1) => {
-    try {
-      const result = await listAdminBookings({ page, limit: 20 });
-      setBookings(result.data);
-      setBookingsPagination({
-        page: result.pagination.page,
-        limit: result.pagination.limit,
-        total: result.pagination.total,
-        totalPages: result.pagination.totalPages,
-      });
-    } catch (error) {
-      toast.error("Failed to load bookings");
-      console.error(error);
-    }
-  };
+type AdminService = {
+  id: string;
+  title?: string;
+  category?: string;
+  technicianName?: string;
+  approvalStatus?: string;
+  status?: string;
+  basePrice?: number;
+  price?: number;
+};
 
-  useEffect(() => {
-    loadBookings(1);
-  }, []);
+type ServicesResponse = { data?: AdminService[]; total?: number };
 
-  // Payments table
-  const [payments, setPayments] = useState<any[]>([]);
-  const [paymentsPagination, setPaymentsPagination] = useState({
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 0,
-  });
+type ProfileResponse = { data?: { phone?: string; area?: string } };
 
-  const loadPayments = async (page = 1) => {
-    try {
-      const result = await listAdminPayments({ page, limit: 20 });
-      setPayments(result.data);
-      setPaymentsPagination({
-        page: result.pagination.page,
-        limit: result.pagination.limit,
-        total: result.pagination.total,
-        totalPages: result.pagination.totalPages,
-      });
-    } catch (error) {
-      toast.error("Failed to load payments");
-      console.error(error);
-    }
-  };
+const bookingOrder: BookingStatus[] = [
+  "requested",
+  "accepted",
+  "in-progress",
+  "completed",
+  "rejected",
+  "cancelled",
+];
 
-  useEffect(() => {
-    loadPayments(1);
-  }, []);
+export default async function AdminDashboardPage() {
+  const user = await requireDashboardUser("admin");
+
+  const [statsResult, bookingsResult, servicesResult, profileResult] =
+    await Promise.allSettled([
+      serverApi<StatsResponse>("/api/admin/stats"),
+      serverApi<BookingsResponse>("/api/admin/bookings"),
+      serverApi<ServicesResponse>("/api/admin/services?status=pending"),
+      serverApi<ProfileResponse>("/api/users/profile"),
+    ]);
+
+  const stats =
+    statsResult.status === "fulfilled" ? statsResult.value.data ?? {} : {};
+  const bookings =
+    bookingsResult.status === "fulfilled" ? bookingsResult.value.data ?? [] : [];
+  const pendingServices =
+    servicesResult.status === "fulfilled" ? servicesResult.value.data ?? [] : [];
+  const profile =
+    profileResult.status === "fulfilled" ? profileResult.value.data ?? {} : {};
+
+  const bookingCounts = stats.bookingCounts ?? {};
+  const paymentCounts = stats.paymentCounts ?? {};
+
+  const bookingChart = bookingOrder.map((status) => ({
+    label: bookingStatusLabels[status],
+    value: Number(bookingCounts[status]) || 0,
+    barClassName:
+      status === "requested"
+        ? "bg-blue-500"
+        : status === "accepted"
+          ? "bg-indigo-500"
+          : status === "in-progress"
+            ? "bg-amber-500"
+            : status === "completed"
+              ? "bg-emerald-500"
+              : status === "rejected"
+                ? "bg-red-500"
+                : "bg-zinc-400",
+  }));
+
+  const paidCount =
+    (Number(paymentCounts.paid) || 0) + (Number(paymentCounts.succeeded) || 0);
+  const pendingCount = Number(paymentCounts.pending) || 0;
+  const failedCount =
+    (Number(paymentCounts.failed) || 0) + (Number(paymentCounts.expired) || 0);
+
+  const recentBookings = bookings.slice(0, 5);
+  const recentServices = pendingServices.slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] h-full">
-        {/* Sidebar */}
-        <div className="border-r border-border/50 flex flex-col h-fit bg-card/80 shadow-sm">
-          <h2 className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground pb-3 px-4">Admin Panel</h2>
-          
-          <nav className="flex flex-col gap-2 px-4">
-            <Link
-              href="/dashboard/admin/users"
-              className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                pathname.startsWith("/dashboard/admin/users")
-                  ? "bg-blue-500/10 text-blue-600"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <span className="size-4" /> Users
-            </Link>
+    <DashboardShell
+      user={user}
+      activeHref="/dashboard/admin"
+      title="Admin overview"
+      description="Monitor users, service approvals, booking activity, and platform revenue from one place."
+    >
+      <div className="space-y-6">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Total users"
+            value={stats.totalUsers ?? 0}
+            hint={`${stats.totalTechnicians ?? 0} technicians`}
+            icon={Users}
+            tone="blue"
+          />
+          <StatCard
+            label="Services"
+            value={stats.totalServices ?? 0}
+            hint={`${stats.pendingServices ?? 0} awaiting approval`}
+            icon={Wrench}
+            tone="indigo"
+          />
+          <StatCard
+            label="Bookings"
+            value={bookings.length}
+            hint="All-time repair requests"
+            icon={CalendarClock}
+            tone="amber"
+          />
+          <StatCard
+            label="Successful payments"
+            value={paidCount}
+            hint={`${pendingCount} pending · ${failedCount} failed/expired`}
+            icon={CreditCard}
+            tone="emerald"
+          />
+        </section>
 
-            <Link
-              href="/dashboard/admin/services"
-              className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                pathname.startsWith("/dashboard/admin/services")
-                  ? "bg-blue-500/10 text-blue-600"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <span className="size-4" /> Services
-            </Link>
+        <section className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <BarChart
+              title="Booking status distribution"
+              description="Platform-wide repair request states."
+              data={bookingChart}
+              emptyMessage="No bookings have been created yet."
+            />
+          </div>
 
-            <Link
-              href="/dashboard/admin/bookings"
-              className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                pathname.startsWith("/dashboard/admin/bookings")
-                  ? "bg-blue-500/10 text-blue-600"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <span className="size-4" /> Bookings
-            </Link>
+          <div className="space-y-6">
+            <RevenueCard amount={Number(stats.totalRevenue) || 0} />
+            <Card className="border-border bg-card/80">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="size-4 text-blue-600" />
+                  Admin shortcuts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2">
+                <Link
+                  href="/dashboard/admin/services"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Review services
+                  <Layers className="size-4 text-blue-600" />
+                </Link>
+                <Link
+                  href="/dashboard/admin/users"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Manage users
+                  <Users className="size-4 text-indigo-600" />
+                </Link>
+                <Link
+                  href="/dashboard/admin/transactions"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Transactions
+                  <CreditCard className="size-4 text-emerald-600" />
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
 
-            <Link
-              href="/dashboard/admin/transactions"
-              className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                pathname.startsWith("/dashboard/admin/transactions")
-                  ? "bg-blue-500/10 text-blue-600"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <span className="size-4" /> Transactions
-            </Link>
-          </nav>
-        </div>
-
-        {/* Main Content */}
-        <div className="lg:col-span-2 h-full overflow-y-auto p-6">
-          <h1 className="text-2xl font-semibold text-foreground mb-6">Admin Dashboard</h1>
-
-          {/* Users Section */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle>User Accounts</CardTitle>
-              <CardDescription>Manage customer and technician accounts</CardDescription>
+        <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <Card className="border-border bg-card/80">
+            <CardHeader className="flex flex-row items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base">Pending approvals</CardTitle>
+                <CardDescription>
+                  Services waiting for an administrator decision.
+                </CardDescription>
+              </div>
+              <Link
+                href="/dashboard/admin/services?status=pending"
+                className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-300"
+              >
+                Review all
+              </Link>
             </CardHeader>
 
-            <CardContent className="space-y-3">
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-sm text-muted-foreground">Total users: {usersPagination.total}</span>
-              </div>
-
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Plan</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {users.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell>{user.name || "—"}</TableCell>
-                      <TableCell>{user.email || "—"}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            user.role === "admin"
-                              ? "destructive"
-                              : user.role === "technician"
-                                ? "secondary"
-                                : "default"
-                          }
-                        >
-                          {user.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{user.plan || "free"}</TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-xs p-1"
-                        >
-                          <Link
-                            href="/dashboard/admin/users"
-                            className="text-xs text-muted-foreground hover:text-foreground"
-                          >
-                            Manage
-                          </Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {users.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground p-6">
-                        No accounts found
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-
-              {/* Pagination */}
-              {usersPagination.total > 20 && (
-                <div className="mt-3 flex justify-center items-center">
-                  {usersPagination.page > 1 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setUsersPagination((prev) => ({
-                        ...prev,
-                        page: Math.max(1, prev.page - 1),
-                      }))}
-                      disabled={usersPagination.page <= 1}
-                    >
-                      Prev
-                    </Button>
-                  )}
-
-                  <span className="mx-2 text-xs text-muted-foreground">
-                    Page {usersPagination.page} of {usersPagination.totalPages}
+            <CardContent>
+              {recentServices.length === 0 ? (
+                <div className="flex flex-col items-center py-8 text-center">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
+                    <BadgeCheck className="size-5" />
                   </span>
-
-                  {usersPagination.page < usersPagination.totalPages && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setUsersPagination((prev) => ({
-                        ...prev,
-                        page: Math.min(usersPagination.totalPages, prev.page + 1),
-                      }))}
-                      disabled={usersPagination.page >= usersPagination.totalPages}
-                    >
-                      Next
-                    </Button>
-                  )}
+                  <p className="mt-3 font-semibold text-foreground">
+                    All caught up
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    No service listings are waiting for approval.
+                  </p>
                 </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {recentServices.map((service) => (
+                    <li
+                      key={service.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          {service.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {service.category || "General"} ·{" "}
+                          {service.technicianName || "Unknown technician"}
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="rounded-full border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      >
+                        Pending
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
               )}
             </CardContent>
           </Card>
 
-          {/* Bookings Section */}
-          <Card>
-            <CardHeader>
-              <CardTitle>All Bookings</CardTitle>
-              <CardDescription>View all repair bookings across the platform</CardDescription>
-            </CardHeader>
+          <div className="space-y-6">
+            <ProfileCard
+              name={user.name}
+              email={user.email}
+              role={user.role}
+              image={user.image}
+              phone={profile.phone}
+              area={profile.area}
+            />
 
-            <CardContent className="space-y-3">
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-sm text-muted-foreground">Total bookings: {bookingsPagination.total}</span>
-              </div>
+            <BarChart
+              title="Payment health"
+              description="Payment attempts across the platform."
+              data={[
+                {
+                  label: "Paid",
+                  value: paidCount,
+                  barClassName: "bg-emerald-500",
+                },
+                {
+                  label: "Pending",
+                  value: pendingCount,
+                  barClassName: "bg-amber-500",
+                },
+                {
+                  label: "Failed / expired",
+                  value: failedCount,
+                  barClassName: "bg-red-500",
+                },
+              ]}
+              emptyMessage="No payment attempts recorded yet."
+            />
+          </div>
+        </section>
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Service</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Technician</TableHead>
-                    <TableHead>Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {bookings.map((booking) => (
-                    <TableRow key={booking.id}>
-                      <TableCell>{booking.customerName || "—"}</TableCell>
-                      <TableCell>{booking.serviceTitle || "—"}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            booking.status === "requested"
-                              ? "secondary"
-                              : booking.status === "accepted"
-                                ? "default"
-                                : booking.status === "in-progress"
-                                  ? "secondary"
-                                  : booking.status === "completed"
-                                    ? "success"
-                                    : booking.status === "rejected"
-                                      ? "destructive"
-                                      : booking.status === "cancelled"
-                                        ? "muted"
-                                        : "default"
-                          }
-                        >
-                          {booking.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{booking.technicianName || "—"}</TableCell>
-                      <TableCell>{booking.finalAmount ? `$${booking.finalAmount}` : "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                  {bookings.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground p-6">
-                        No bookings found
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          {/* Payments Section */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Transactions</CardTitle>
-              <CardDescription>View all payment transactions</CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-3">
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-sm text-muted-foreground">Total transactions: {paymentsPagination.total}</span>
-              </div>
-
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Booking ID</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((payment) => (
-                    <TableRow key={payment.id}>
-                      <TableCell>{payment.bookingId || "—"}</TableCell>
-                      <TableCell>{payment.customerName || "—"}</TableCell>
-                      <TableCell>{payment.amount ? `$${payment.amount}` : "—"}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={payment.status === "succeeded" ? "success" : "default"}
-                        >
-                          {payment.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{new Date(payment.date).toLocaleDateString()}</TableCell>
-                    </TableRow>
-                  ))}
-                  {payments.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground p-6">
-                        No transactions found
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
+        <Card className="border-border bg-card/80">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">Recent bookings</CardTitle>
+              <CardDescription>
+                The latest repair requests on the platform.
+              </CardDescription>
+            </div>
+            <Link
+              href="/dashboard/admin/bookings"
+              className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-300"
+            >
+              View all
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {recentBookings.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No bookings recorded yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {recentBookings.map((booking) => (
+                  <li
+                    key={booking.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {booking.serviceTitle || "Repair service"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {booking.customerName || "Customer"} ·{" "}
+                        {booking.technicianName || "Unassigned"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="rounded-full capitalize">
+                        {booking.status || "unknown"}
+                      </Badge>
+                      <span className="text-sm font-medium text-foreground">
+                        {booking.finalAmount
+                          ? `$${Number(booking.finalAmount).toFixed(2)}`
+                          : "—"}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

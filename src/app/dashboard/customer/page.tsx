@@ -1,250 +1,308 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import { toast } from "react-toastify";
+import {
+  BadgeCheck,
+  CalendarCheck2,
+  CircleDollarSign,
+  ClipboardList,
+  Inbox,
+  LayoutGrid,
+  Wrench,
+} from "lucide-react";
 
-import { listServices } from "@/lib/services";
-import { Service } from "@/app/api/services";
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { CustomerBookingsList } from "@/components/customer-bookings-list";
+import { DashboardShell } from "@/components/dashboard-shell";
+import {
+  BarChart,
+  ProfileCard,
+  StatCard,
+} from "@/components/dashboard-stats";
 import { Badge } from "@/components/ui/badge";
-import { usePathname } from "next/navigation";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { requireDashboardUser } from "@/lib/dashboard-auth";
+import {
+  bookingStatusBadge,
+  bookingStatusLabels,
+  formatFinalAmount,
+  formatPreferredDate,
+  type BookingRecord,
+  type BookingStatus,
+} from "@/lib/bookings";
+import { serverApi } from "@/lib/server-api";
 
-export default function CustomerDashboard() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export const instant = false;
 
-  // State for filter/sync with URL
-  const [category, setCategory] = useState(searchParams.get("category") || "");
-  const [serviceMode, setServiceMode] = useState(searchParams.get("serviceMode") || "");
-  const [sort, setSort] = useState(searchParams.get("sort") || "newest");
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [page, setPage] = useState(() => {
-    const initialPage = Number(searchParams.get("page"));
-    return Number.isFinite(initialPage) && initialPage > 0 ? initialPage : 1;
-  });
+type BookingResponse = {
+  data?: BookingRecord[];
+  total?: number;
+};
 
-  // Sync URL params when state changes
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (category) params.set("category", category);
-    if (serviceMode) params.set("serviceMode", serviceMode);
-    if (sort) params.set("sort", sort);
-    if (search) params.set("search", search);
-    if (page > 1) params.set("page", String(page));
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [category, serviceMode, sort, search, page, pathname, router]);
+type PaymentRow = {
+  amount?: number;
+  paymentStatus?: string;
+  status?: string;
+};
 
-  const [services, setServices] = useState<Service[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
+type PaymentResponse = {
+  data?: PaymentRow[];
+};
 
-  const loadServices = async (page = 1) => {
-    try {
-      const result = await listServices({
-        page,
-        limit: 10,
-        search,
-        category: category || undefined,
-        serviceMode: serviceMode || undefined,
-        sort,
-      });
-      setServices(result.data);
-      setPagination({
-        page: result.pagination.page,
-        limit: result.pagination.limit,
-        total: result.pagination.total,
-        totalPages: result.pagination.totalPages,
-      });
-    } catch (error) {
-      toast.error("Failed to load services");
-      console.error(error);
-    }
+type ProfileResponse = {
+  data?: {
+    phone?: string;
+    area?: string;
   };
+};
 
-  // Reload whenever filters or page change
-  useEffect(() => {
-    loadServices(page);
-  }, [search, category, serviceMode, sort, page]);
+const emptyStatusCounts: Record<BookingStatus, number> = {
+  requested: 0,
+  accepted: 0,
+  "in-progress": 0,
+  completed: 0,
+  rejected: 0,
+  cancelled: 0,
+};
+
+export default async function CustomerDashboardPage() {
+  const user = await requireDashboardUser("customer");
+
+  const [bookingsResult, paymentsResult, profileResult] = await Promise.allSettled([
+    serverApi<BookingResponse>("/api/bookings/my"),
+    serverApi<PaymentResponse>("/api/payments/history"),
+    serverApi<ProfileResponse>("/api/users/profile"),
+  ]);
+
+  const bookings =
+    bookingsResult.status === "fulfilled" ? bookingsResult.value.data ?? [] : [];
+  const payments =
+    paymentsResult.status === "fulfilled" ? paymentsResult.value.data ?? [] : [];
+  const profile =
+    profileResult.status === "fulfilled" ? profileResult.value.data ?? {} : {};
+
+  const statusCounts = { ...emptyStatusCounts };
+  for (const booking of bookings) {
+    if (booking.status in statusCounts) {
+      statusCounts[booking.status] += 1;
+    }
+  }
+
+  const activeCount =
+    statusCounts.requested + statusCounts.accepted + statusCounts["in-progress"];
+  const completedCount = statusCounts.completed;
+  const totalPaid = payments
+    .filter(
+      (payment) =>
+        payment.paymentStatus === "paid" || payment.status === "succeeded",
+    )
+    .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+
+  const chartData = (Object.keys(statusCounts) as BookingStatus[]).map(
+    (status) => ({
+      label: bookingStatusLabels[status],
+      value: statusCounts[status],
+      barClassName:
+        status === "requested"
+          ? "bg-blue-500"
+          : status === "accepted"
+            ? "bg-indigo-500"
+            : status === "in-progress"
+              ? "bg-amber-500"
+              : status === "completed"
+                ? "bg-emerald-500"
+                : status === "rejected"
+                  ? "bg-red-500"
+                  : "bg-zinc-400",
+    }),
+  );
+
+  const recent = bookings.slice(0, 3);
+  const loaded = bookingsResult.status === "fulfilled";
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Card className="p-6">
-        <CardHeader>
-          <CardTitle>Available Services</CardTitle>
-          <CardDescription>Browse and book repair services</CardDescription>
-        </CardHeader>
+    <DashboardShell
+      user={user}
+      activeHref="/dashboard/customer"
+      title={`Welcome back, ${user.name?.split(" ")[0] || "there"}`}
+      description="Track your repair requests, follow their progress, and pay securely after completion."
+    >
+      <div className="space-y-6">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Total bookings"
+            value={bookings.length}
+            hint="Every repair request you have made"
+            icon={ClipboardList}
+            tone="blue"
+          />
+          <StatCard
+            label="Active requests"
+            value={activeCount}
+            hint="Requested, accepted, or in progress"
+            icon={Wrench}
+            tone="indigo"
+          />
+          <StatCard
+            label="Completed repairs"
+            value={completedCount}
+            hint="Ready to pay or already paid"
+            icon={BadgeCheck}
+            tone="emerald"
+          />
+          <StatCard
+            label="Total paid"
+            value={`$${totalPaid.toFixed(2)}`}
+            hint="Verified payments only"
+            icon={CircleDollarSign}
+            tone="amber"
+          />
+        </section>
 
-        <CardContent className="space-y-4">
-          {/* Filter Controls */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <Label className="sr-only">Search</Label>
-              <Input
-                placeholder="Search by title or category"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="flex-1 py-2 px-3 rounded border border-border placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+        <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="space-y-6">
+            <BarChart
+              title="Booking status breakdown"
+              description="A live snapshot of your repair requests."
+              data={chartData}
+              emptyMessage="Request a repair to see your status chart."
+            />
 
-            <div>
-              <Label className="sr-only">Category</Label>
-              <select
-                value={category || "All"}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setPage(1);
-                }}
-                className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">All Categories</option>
-                {["Smartphone", "Laptop & PC", "AC", "Refrigerator", "TV", "Washing Machine", "Electrical"].map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-            </div>
+            <Card className="border-border bg-card/80">
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-base">Recent requests</CardTitle>
+                  <CardDescription>Your three latest bookings.</CardDescription>
+                </div>
+                <Link
+                  href="/dashboard/customer/bookings"
+                  className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-300"
+                >
+                  View all
+                </Link>
+              </CardHeader>
 
-            <div>
-              <Label className="sr-only">Service Mode</Label>
-              <select
-                value={serviceMode || "All"}
-                onChange={(e) => {
-                  setServiceMode(e.target.value);
-                  setPage(1);
-                }}
-                className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">All Modes</option>
-                <option value="Home Visit">Home Visit</option>
-                <option value="Shop Drop-off">Shop Drop-off</option>
-              </select>
-            </div>
-
-            <div>
-              <Label className="sr-only">Sort</Label>
-              <select
-                value={sort || "newest"}
-                onChange={(e) => {
-                  setSort(e.target.value);
-                  setPage(1);
-                }}
-                className="py-2 px-3 rounded border border-border focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="newest">Newest First</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-              </select>
-            </div>
+              <CardContent>
+                {!loaded ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    Bookings could not be loaded right now.
+                  </p>
+                ) : recent.length === 0 ? (
+                  <div className="flex flex-col items-center py-8 text-center">
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                      <Inbox className="size-5" />
+                    </span>
+                    <p className="mt-3 font-semibold text-foreground">
+                      No bookings yet
+                    </p>
+                    <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                      Browse approved services and send your first repair
+                      request.
+                    </p>
+                    <Link
+                      href="/services"
+                      className="mt-4 inline-flex items-center gap-2 rounded-full bg-[linear-gradient(135deg,#17243B_0%,#3478F6_100%)] px-5 py-2 text-sm font-medium text-white"
+                    >
+                      <LayoutGrid className="size-4" />
+                      Browse services
+                    </Link>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {recent.map((booking) => (
+                      <li
+                        key={booking.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {booking.serviceTitle}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatPreferredDate(booking.preferredDate)} ·{" "}
+                            {formatFinalAmount(booking.finalAmount)}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={`rounded-full ${bookingStatusBadge(booking.status)}`}
+                        >
+                          {bookingStatusLabels[booking.status]}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
           </div>
 
-          {/* Services Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {services.map((service) => (
-              <Card
-                key={service.id}
-                className="border-border bg-card/80 shadow-[0_18px_38px_rgba(23,36,59,0.06)] hover:shadow-[0_26px_55px_rgba(23,36,59,0.12)] transition-all duration-300"
-              >
-                <CardHeader className="p-3">
-                  {service.image ? (
-                    <img
-                      src={service.image}
-                      alt={service.title}
-                      className="w-full h-40 object-cover rounded-t-md"
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-40 bg-muted rounded-t-md flex items-center justify-center text-sm text-muted-foreground"
-                    >
-                      No image
-                    </div>
-                  )}
+          <div className="space-y-6">
+            <ProfileCard
+              name={user.name}
+              email={user.email}
+              role={user.role}
+              image={user.image}
+              phone={profile.phone}
+              area={profile.area}
+            />
 
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">
-                      {service.category}
-                    </span>
-                    <Badge
-                      variant="secondary"
-                      className="text-xs px-2 py-0.5"
-                    >
-                      {service.approvalStatus}
-                    </Badge>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="p-3">
-                  <CardTitle className="line-clamp-2">{service.title}</CardTitle>
-                  <CardDescription className="mt-1 text-sm line-clamp-3">
-                    {service.description}
-                  </CardDescription>
-                </CardContent>
-
-                <CardContent className="p-3 border-t border-border/20">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg font-semibold text-foreground">
-                        ${service.basePrice}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {service.estimatedDuration}
-                      </span>
-                    </div>
-                    <span className="text-xs text-blue-600">
-                      {service.serviceMode}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+            <Card className="border-border bg-card/80">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarCheck2 className="size-4 text-emerald-600" />
+                  Quick actions
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2">
+                <Link
+                  href="/services"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Browse services
+                  <LayoutGrid className="size-4 text-blue-600" />
+                </Link>
+                <Link
+                  href="/dashboard/customer/bookings"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Manage bookings
+                  <ClipboardList className="size-4 text-blue-600" />
+                </Link>
+                <Link
+                  href="/dashboard/customer/payments"
+                  className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/5"
+                >
+                  Payment history
+                  <CircleDollarSign className="size-4 text-emerald-600" />
+                </Link>
+              </CardContent>
+            </Card>
           </div>
+        </section>
 
-          {/* Pagination */}
-          {pagination.total > 10 && (
-            <div className="mt-6 flex justify-center items-center">
-              {pagination.page > 1 && (
-                <Button
-                  variant="outline"
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  disabled={pagination.page <= 1}
-                >
-                  Prev
-                </Button>
-              )}
-
-              <span className="mx-2 text-sm text-muted-foreground">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-
-              {pagination.page < pagination.totalPages && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    setPage((current) => Math.min(pagination.totalPages, current + 1))
-                  }
-                  disabled={pagination.page >= pagination.totalPages}
-                >
-                  Next
-                </Button>
-              )}
-            </div>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-foreground">
+              Latest booking details
+            </h2>
+          </div>
+          {loaded && recent.length > 0 ? (
+            <CustomerBookingsList bookings={recent} />
+          ) : (
+            <Card className="border-border bg-card/80">
+              <CardContent className="p-6 text-sm text-muted-foreground">
+                {loaded
+                  ? "Your booking details will appear here after your first request."
+                  : "Live booking details are temporarily unavailable."}
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </section>
+      </div>
+    </DashboardShell>
   );
 }
