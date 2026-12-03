@@ -99,7 +99,7 @@ export async function createCheckoutSession(
   bookingId: string,
 ): Promise<string> {
   const response = await fetchWithJwt(
-    "/api/payments/checkout",
+    "/api/payments/create-checkout-session",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

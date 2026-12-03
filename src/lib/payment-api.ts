@@ -18,7 +18,7 @@ export async function getCustomerPaymentHistory(): Promise<CustomerPayment[]> {
     credentials: "include",
   });
 
-  const payload = await response.json();
+  const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
     throw new Error(
@@ -28,5 +28,25 @@ export async function getCustomerPaymentHistory(): Promise<CustomerPayment[]> {
     );
   }
 
-  return payload?.data?.payments ?? [];
+  const rows = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload?.data?.payments)
+      ? payload.data.payments
+      : [];
+
+  return rows.map((payment: any) => ({
+    id: String(payment.id ?? ""),
+    transactionId:
+      payment.transactionId || payment.stripeSessionId || payment.id || "",
+    bookingId: String(payment.bookingId ?? ""),
+    bookingTitle: payment.serviceTitle || payment.bookingTitle || "Repair service",
+    technicianName: payment.technicianName || "—",
+    amount: Number(payment.amount) || 0,
+    currency: String(payment.currency || "usd").toUpperCase(),
+    date: payment.paidAt || payment.date || null,
+    status:
+      payment.paymentStatus ||
+      (payment.status === "succeeded" ? "paid" : payment.status) ||
+      "pending",
+  }));
 }

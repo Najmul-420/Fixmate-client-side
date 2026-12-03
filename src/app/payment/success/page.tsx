@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 
 import { Button } from "@/components/ui/button";
 
-export default function PaymentSuccessPage() {
+function PaymentSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
@@ -25,7 +25,7 @@ export default function PaymentSuccessPage() {
       .then((data) => {
         if (cancelled) return;
 
-        if (data.data?.status === "paid") {
+        if (data?.data?.status === "paid") {
           toast.success("Payment successful! Your booking is now confirmed.");
           router.replace("/dashboard/customer/bookings");
         } else {
@@ -43,9 +43,9 @@ export default function PaymentSuccessPage() {
   }, [sessionId, router]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="text-center">
-        <div className="w-20 h-20 rounded-full bg-blue-500/10 mx-auto mb-6 flex items-center justify-center">
+        <div className="mx-auto mb-6 flex size-20 items-center justify-center rounded-full bg-blue-500/10">
           <svg
             className="size-8 text-blue-500"
             viewBox="0 0 24 24"
@@ -62,16 +62,32 @@ export default function PaymentSuccessPage() {
         </h1>
 
         <p className="mt-4 text-lg text-muted-foreground">
-          Your payment has been verified and your booking is now confirmed.
+          {sessionId
+            ? "Your payment has been verified and your booking is now confirmed."
+            : "We could not find a payment session. Check your booking status in the dashboard."}
         </p>
 
         <Button
           onClick={() => router.replace("/dashboard/customer/bookings")}
           className="mt-6"
         >
-          Go to Dashboard
+          Go to Bookings
         </Button>
       </div>
     </div>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+          Verifying your payment…
+        </div>
+      }
+    >
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }

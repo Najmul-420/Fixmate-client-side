@@ -79,18 +79,23 @@ const servicePillars = [
 const flow = [
   {
     step: "01",
-    title: "Book in seconds",
-    text: "Choose a service, schedule, and technician profile that fits your needs.",
+    title: "Choose a service",
+    text: "Browse approved repair services and compare price, duration, and service mode.",
   },
   {
     step: "02",
-    title: "Get a live update",
-    text: "Track the repair progress, ETA, and technician status in real time.",
+    title: "Request a booking",
+    text: "Pick a preferred date, share your address, and send the request to the technician.",
   },
   {
     step: "03",
-    title: "Enjoy premium care",
-    text: "Approve completion, access follow-up support, and keep your home running.",
+    title: "Track live progress",
+    text: "Follow acceptance, work-in-progress updates, and the technician's final amount.",
+  },
+  {
+    step: "04",
+    title: "Pay securely",
+    text: "Pay online after completion and keep the full receipt in your dashboard history.",
   },
 ];
 
@@ -185,15 +190,27 @@ async function LatestServicesList() {
                 {service.title}
               </CardTitle>
 
-              <CardDescription className="mt-2 text-sm leading-6">
-                {service.shortDescription}
+              <CardDescription className="mt-2 line-clamp-2 text-sm leading-6">
+                {service.shortDescription || service.description}
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-4 px-5 pb-5">
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <div className="grid gap-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-2">
                   <Icon className="size-4 text-blue-600" />
+                  {service.serviceMode}
+                  {service.serviceArea ? ` • ${service.serviceArea}` : ""}
+                </span>
+                <span className="flex items-center gap-2">
+                  <Wrench className="size-4 text-blue-600" />
+                  {service.technicianName || "FixMate technician"}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
+                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                  <Clock3 className="size-4 text-blue-600" />
                   {service.duration}
                 </span>
 
@@ -435,9 +452,10 @@ export default function Home() {
                     categoryIcons[index % categoryIcons.length];
 
                   return (
-                    <div
+                    <Link
                       key={category}
-                      className="rounded-[24px] border border-border bg-card/80 p-4 shadow-[0_18px_35px_rgba(23,36,59,0.04)]"
+                      href={`/services?category=${encodeURIComponent(category)}`}
+                      className="group rounded-[24px] border border-border bg-card/80 p-4 shadow-[0_18px_35px_rgba(23,36,59,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-[0_24px_45px_rgba(23,36,59,0.10)]"
                     >
                       <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,rgba(52,120,246,0.12),rgba(54,185,154,0.12))] text-blue-600 dark:text-blue-300">
                         <Icon className="size-4" />
@@ -451,7 +469,12 @@ export default function Home() {
                         Specialist diagnostics and repair coverage by
                         certified technicians.
                       </p>
-                    </div>
+
+                      <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-300">
+                        Browse services
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </Link>
                   );
                 }
               )}

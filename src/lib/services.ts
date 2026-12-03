@@ -1,4 +1,5 @@
-import { Service } from "@/app/api/services";
+import { fetchWithJwt } from "@/lib/fetch-with-jwt";
+import type { Service } from "@/app/api/services";
 
 export type ServiceCategory =
   | "Smartphone"
@@ -41,6 +42,8 @@ export const serviceCategories: ServiceCategory[] = [
 
 export const serviceModes = ["Home Visit", "Shop Drop-off"] as const;
 
+// Client-side calls go through the Next.js API proxy, which forwards cookies
+// and the Authorization header to the Express backend.
 const API_BASE = process.env.NEXT_PUBLIC_BASE_URL || "";
 
 export interface ServicesListResult {
@@ -51,6 +54,20 @@ export interface ServicesListResult {
     total: number;
     totalPages: number;
   };
+}
+
+async function readJson(response: Response): Promise<any> {
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      payload?.error ||
+        payload?.message ||
+        `Request failed with status ${response.status}`,
+    );
+  }
+
+  return payload;
 }
 
 export async function listServices(params: {
@@ -72,26 +89,44 @@ export async function listServices(params: {
 
   const response = await fetch(`${API_BASE}/api/services?${query.toString()}`, {
     credentials: "include",
+    cache: "no-store",
   });
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch services");
-  }
+  const payload = await readJson(response);
 
-  return response.json();
+  return {
+    data: Array.isArray(payload?.data) ? payload.data : [],
+    pagination: {
+      page: Number(payload?.pagination?.page) || 1,
+      limit: Number(payload?.pagination?.limit) || params.limit || 12,
+      total: Number(payload?.pagination?.total) || 0,
+      totalPages: Math.max(1, Number(payload?.pagination?.totalPages) || 1),
+    },
+  };
+}
+
+// Services owned by the signed-in technician (includes pending/rejected).
+export async function listTechnicianServices(): Promise<Service[]> {
+  const response = await fetchWithJwt(`${API_BASE}/api/technician/services`, {
+    cache: "no-store",
+  });
+
+  const payload = await readJson(response);
+  return Array.isArray(payload?.data) ? payload.data : [];
 }
 
 // Get a single service by ID
 export async function getServiceById(id: string): Promise<Service> {
-  const response = await fetch(`${API_BASE}/api/services/${id}`, {
-    credentials: "include",
-  });
+  const response = await fetch(
+    `${API_BASE}/api/services/${encodeURIComponent(id)}`,
+    {
+      credentials: "include",
+      cache: "no-store",
+    },
+  );
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch service");
-  }
-
-  return response.json();
+  const payload = await readJson(response);
+  return payload?.data;
 }
 
 // Create a new service (technician only)
@@ -104,66 +139,71 @@ export async function createService(service: {
   serviceMode: "Home Visit" | "Shop Drop-off";
   serviceArea: string;
   image: string;
+  shortDescription?: string;
 }) {
-  const response = await fetch(`${API_BASE}/api/technician/services`, {
+  const response = await fetchWithJwt(`${API_BASE}/api/technician/services`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(service),
-    credentials: "include",
   });
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to create service");
-  }
-
-  return response.json();
+  return readJson(response);
 }
 
-// Update a service (technician only)
-export async function updateService(id: string, updates: {
-  title?: string;
-  category?: string;
-  description?: string;
-  basePrice?: number;
-  estimatedDuration?: string;
-  serviceMode?: "Home Visit" | "Shop Drop-off";
-  serviceArea?: string;
-  image?: string;
-}) {
-  const response = await fetch(`${API_BASE}/api/services/${id}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
+// Update a service (technician only). The backend resets approval to pending.
+export async function updateService(
+  id: string,
+  updates: {
+    title?: string;
+    category?: string;
+    description?: string;
+    basePrice?: number;
+    estimatedDuration?: string;
+    serviceMode?: "Home Visit" | "Shop Drop-off";
+    serviceArea?: string;
+    image?: string;
+  },
+) {
+  const response = await fetchWithJwt(
+    `${API_BASE}/api/services/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(updates),
     },
-    body: JSON.stringify(updates),
-    credentials: "include",
-  });
+  );
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to update service");
-  }
-
-  return response.json();
+  return readJson(response);
 }
 
 // Delete a service (technician only)
 export async function deleteService(id: string) {
-  const response = await fetch(`${API_BASE}/api/technician/services/${id}`, {
-    method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await fetchWithJwt(
+    `${API_BASE}/api/technician/services/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
     },
-    credentials: "include",
-  });
+  );
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to delete service");
-  }
+  return readJson(response);
+}
 
-  return response.json();
+// Toggle whether a technician's listing is available for booking.
+export async function setServiceAvailability(id: string, isAvailable: boolean) {
+  const response = await fetchWithJwt(
+    `${API_BASE}/api/technician/services/${encodeURIComponent(id)}/availability`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ isAvailable }),
+    },
+  );
+
+  return readJson(response);
 }

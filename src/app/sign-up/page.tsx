@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Camera,
+  Eye,
+  EyeOff,
   ShieldCheck,
   UserCircle2,
   Wrench,
@@ -59,6 +61,7 @@ export default function SignUpPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<"customer" | "technician">("customer");
 
   // ইমেজের জন্য নতুন স্টেট
@@ -66,6 +69,24 @@ export default function SignUpPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+
+  // A signed-in user should never see the sign-up form again.
+  useEffect(() => {
+    let cancelled = false;
+
+    authClient.getSession().then((session) => {
+      if (cancelled) return;
+      const user = session.data?.user as AuthSessionUser | undefined;
+      if (user && isUserRole(user.role)) {
+        router.replace(dashboardPathForRole(user.role));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -113,33 +134,26 @@ export default function SignUpPage() {
       return;
     }
 
-    // Password length validation
-    if (password.length < 8 || password.length > 128) {
-      toast.error("Password must be between 8 and 128 characters.");
+    // Password rules: at least 6 characters, one uppercase and one lowercase.
+    setPasswordError("");
+
+    if (password.length < 6) {
+      setPasswordError("Password must be at least 6 characters long.");
       return;
     }
 
-    // At least one uppercase letter
+    if (password.length > 128) {
+      setPasswordError("Password must be 128 characters or fewer.");
+      return;
+    }
+
     if (!/[A-Z]/.test(password)) {
-      toast.error("Password must contain at least one uppercase letter.");
+      setPasswordError("Password must contain at least one uppercase letter.");
       return;
     }
 
-    // At least one lowercase letter
     if (!/[a-z]/.test(password)) {
-      toast.error("Password must contain at least one lowercase letter.");
-      return;
-    }
-
-    // At least one number
-    if (!/[0-9]/.test(password)) {
-      toast.error("Password must contain at least one number.");
-      return;
-    }
-
-    // At least one special character (not a letter, number, or whitespace)
-    if (!/[^\w\s]/.test(password)) {
-      toast.error("Password must contain at least one special character.");
+      setPasswordError("Password must contain at least one lowercase letter.");
       return;
     }
 
@@ -424,22 +438,53 @@ export default function SignUpPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Create a secure password"
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete="new-password"
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        if (passwordError) setPasswordError("");
+                      }}
+                      placeholder="Create a secure password"
+                      minLength={6}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      className="pr-10"
+                      aria-invalid={Boolean(passwordError)}
+                      required
+                      disabled={busy}
+                    />
 
-                  <p className="text-xs text-muted-foreground">
-                    8–128 characters, including uppercase, lowercase, number
-                    and special character.
-                  </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      disabled={busy}
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  {passwordError ? (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                      {passwordError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      At least 6 characters, including one uppercase and one
+                      lowercase letter.
+                    </p>
+                  )}
                 </div>
 
                 <Button

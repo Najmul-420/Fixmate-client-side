@@ -11,16 +11,18 @@ export interface Service {
   publishedAt: string;
   image: string;
   serviceMode: string;
-  serviceArea?: string;
-  technicianName?: string;
-  technicianEmail?: string;
-  technicianImage?: string | null;
-  technicianBio?: string | null;
-  technicianArea?: string | null;
-  // Aliases used by some dashboard views.
-  basePrice?: number;
-  estimatedDuration?: string;
-  approvalStatus?: "pending" | "approved" | "rejected";
+  serviceArea: string;
+  technicianName: string;
+  technicianEmail: string;
+  technicianImage: string | null;
+  technicianBio: string | null;
+  technicianArea: string | null;
+  // Canonical aliases returned by the API.
+  basePrice: number;
+  estimatedDuration: string;
+  approvalStatus: "pending" | "approved" | "rejected";
+  isAvailable: boolean;
+  createdAt: string | null;
 }
 
 export interface ServicesResponse {
@@ -35,6 +37,7 @@ export interface ServicesResponse {
 
 export interface ServiceQueryParams {
   q?: string;
+  search?: string;
   category?: string;
   serviceMode?: string;
   sort?: string;
@@ -46,6 +49,62 @@ import { getBackendOrigin } from "@/lib/backend-url";
 
 const API_URL = getBackendOrigin();
 
+function text(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function normalizeService(raw: Record<string, unknown>): Service {
+  const approvalStatus = text(
+    raw.approvalStatus ?? raw.status,
+    "approved",
+  ) as Service["approvalStatus"];
+  const isAvailable =
+    typeof raw.isAvailable === "boolean"
+      ? raw.isAvailable
+      : typeof raw.available === "boolean"
+        ? raw.available
+        : true;
+  const price = Number(raw.basePrice ?? raw.price) || 0;
+  const duration = text(
+    raw.estimatedDuration ?? raw.duration,
+    "1-2 hours",
+  );
+  const createdAt =
+    text(raw.createdAt) || text(raw.publishedAt) || null;
+
+  return {
+    id: text(raw.id ?? raw._id),
+    title: text(raw.title, "Untitled Service"),
+    category: text(raw.category, "General"),
+    shortDescription: text(
+      raw.shortDescription,
+      text(raw.description).slice(0, 160),
+    ),
+    description: text(raw.description),
+    price,
+    duration,
+    status: approvalStatus,
+    available: isAvailable,
+    publishedAt: createdAt ?? "",
+    image: text(raw.image),
+    serviceMode: text(raw.serviceMode, "Home Visit"),
+    serviceArea: text(raw.serviceArea),
+    technicianName: text(raw.technicianName),
+    technicianEmail: text(raw.technicianEmail),
+    technicianImage:
+      typeof raw.technicianImage === "string" ? raw.technicianImage : null,
+    technicianBio:
+      typeof raw.technicianBio === "string" ? raw.technicianBio : null,
+    technicianArea:
+      typeof raw.technicianArea === "string" ? raw.technicianArea : null,
+    basePrice: price,
+    estimatedDuration: duration,
+    approvalStatus,
+    isAvailable,
+    createdAt,
+  };
+}
+
 export async function getServicesResponse(
   params: ServiceQueryParams = {},
 ): Promise<ServicesResponse> {
@@ -54,9 +113,11 @@ export async function getServicesResponse(
   }
 
   const query = new URLSearchParams();
-  if (params.q) query.set("q", params.q);
-  if (params.category) query.set("category", params.category);
-  if (params.serviceMode) query.set("serviceMode", params.serviceMode);
+  const search = params.search ?? params.q;
+  if (search?.trim()) query.set("search", search.trim());
+  if (params.category?.trim()) query.set("category", params.category.trim());
+  if (params.serviceMode?.trim())
+    query.set("serviceMode", params.serviceMode.trim());
   if (params.sort) query.set("sort", params.sort);
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
@@ -65,93 +126,35 @@ export async function getServicesResponse(
   const baseUrl = API_URL.replace(/\/+$/, "");
   const url = `${baseUrl}/api/services${queryString ? `?${queryString}` : ""}`;
 
-  const response = await fetch(url, {
-    cache: "no-store",
-  });
+  const response = await fetch(url, { cache: "no-store" });
 
   if (!response.ok) {
     throw new Error("Failed to fetch services");
   }
 
-  const result: ServicesResponse = await response.json();
+  const result = (await response.json()) as {
+    data?: Record<string, unknown>[];
+    pagination?: Partial<ServicesResponse["pagination"]>;
+  };
 
-  let items = (result.data || []).filter(
-    (service) => service.status === "approved" && service.available,
-  );
-
-  if (params.category?.trim()) {
-    const targetCategory = params.category.trim().toLowerCase();
-    items = items.filter(
-      (service) => service.category.toLowerCase() === targetCategory,
-    );
-  }
-
-  if (params.serviceMode?.trim()) {
-    const targetMode = params.serviceMode.trim().toLowerCase();
-    items = items.filter(
-      (service) => (service.serviceMode || "").toLowerCase() === targetMode,
-    );
-  }
-
-  if (params.q?.trim()) {
-    const targetQ = params.q.trim().toLowerCase();
-    items = items.filter(
-      (service) =>
-        service.title.toLowerCase().includes(targetQ) ||
-        service.category.toLowerCase().includes(targetQ) ||
-        (service.shortDescription || "").toLowerCase().includes(targetQ) ||
-        (service.description || "").toLowerCase().includes(targetQ),
-    );
-  }
-
-  if (params.sort === "price-asc") {
-    items.sort((a, b) => Number(a.price) - Number(b.price));
-  } else if (params.sort === "price-desc") {
-    items.sort((a, b) => Number(b.price) - Number(a.price));
-  } else {
-    items.sort(
-      (a, b) =>
-        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-    );
-  }
-
-  const page = params.page && params.page > 0 ? params.page : 1;
-  const limit = params.limit && params.limit > 0 ? params.limit : 6;
-  const total = items.length;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const safePage = Math.min(page, totalPages);
-  const start = (safePage - 1) * limit;
-  const paginatedData = items.slice(start, start + limit);
-
+  // The Express API performs the filtering, sorting, and pagination. The
+  // client only normalizes field aliases for rendering.
   return {
-    data: paginatedData,
+    data: Array.isArray(result.data)
+      ? result.data.map(normalizeService)
+      : [],
     pagination: {
-      page: safePage,
-      limit,
-      total,
-      totalPages,
+      page: Number(result.pagination?.page) || params.page || 1,
+      limit: Number(result.pagination?.limit) || params.limit || 12,
+      total: Number(result.pagination?.total) || 0,
+      totalPages: Math.max(1, Number(result.pagination?.totalPages) || 1),
     },
   };
 }
 
 export async function getServices(): Promise<Service[]> {
-  if (!API_URL) {
-    throw new Error("FIXMATE_API_URL is not configured");
-  }
-
-  const response = await fetch(`${API_URL}/api/services`, {
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error("Failed to fetch services");
-  }
-
-  const result: ServicesResponse = await response.json();
-
-  return (result.data || []).filter(
-    (service) => service.status === "approved" && service.available,
-  );
+  const result = await getServicesResponse({ page: 1, limit: 24 });
+  return result.data;
 }
 
 /**
@@ -175,17 +178,19 @@ export async function getServiceById(id: string): Promise<Service | null> {
     throw new Error("Failed to fetch service details");
   }
 
-  const result = (await response.json()) as { data?: Service | null };
-  return result.data ?? null;
+  const result = (await response.json()) as {
+    data?: Record<string, unknown> | null;
+  };
+
+  return result.data ? normalizeService(result.data) : null;
 }
 
 export async function getFeaturedServices(): Promise<Service[]> {
-  const services = await getServices();
+  const result = await getServicesResponse({
+    page: 1,
+    limit: 6,
+    sort: "newest",
+  });
 
-  return [...services]
-    .sort(
-      (a, b) =>
-        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-    )
-    .slice(0, 6);
+  return result.data;
 }

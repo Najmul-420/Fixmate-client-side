@@ -4,8 +4,10 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock3,
+  MapPin,
   Search,
   Sparkles,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -114,13 +116,20 @@ function ServiceCard({ service }: { service: Service }) {
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          {service.serviceMode ? (
-            <span>Service mode: {service.serviceMode}</span>
-          ) : (
-            <span />
-          )}
-          {service.technicianName ? <span>{service.technicianName}</span> : null}
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="size-3.5 text-emerald-600" />
+              {service.serviceArea || "Service area not specified"}
+            </span>
+            <span>{service.serviceMode}</span>
+          </div>
+          {service.technicianName ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Wrench className="size-3.5 text-blue-600" />
+              {service.technicianName}
+            </span>
+          ) : null}
         </div>
 
         <Link

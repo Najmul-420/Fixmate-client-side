@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 
 import { Button } from "@/components/ui/button";
 
-export default function PaymentCancelPage() {
+function PaymentCancelContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     // Show cancellation message, no DB changes
     toast.info(
-      "Your payment was cancelled. You can try again anytime from your dashboard."
+      "Your payment was cancelled. You can try again anytime from your dashboard.",
     );
   }, []);
 
@@ -26,19 +25,19 @@ export default function PaymentCancelPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="text-center">
-        <div className="w-20 h-20 rounded-gray-300 mx-auto mb-6 flex items-center justify-center">
+        <div className="mx-auto mb-6 flex size-20 items-center justify-center rounded-full bg-amber-500/10">
           <svg
-            className="size-8 text-gray-400"
+            className="size-8 text-amber-500"
             viewBox="0 0 24 24"
             strokeWidth={2}
             stroke="currentColor"
             fill="none"
           >
-            <path d="M12 2v20M2 12h20M4.93 4.93l2.83 2.83a1 1 0 0 1 0 1.41l-2.83 2.83a1 1 0 0 1-1.41 0l2.83-2.83a1 1 0 0 1 0-1.41z" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
+            <path d="M12 8v5" strokeLinecap="round" />
+            <circle cx="12" cy="16.5" r="0.5" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="9" />
           </svg>
         </div>
 
@@ -58,5 +57,19 @@ export default function PaymentCancelPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+export default function PaymentCancelPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+          Loading…
+        </div>
+      }
+    >
+      <PaymentCancelContent />
+    </Suspense>
   );
 }

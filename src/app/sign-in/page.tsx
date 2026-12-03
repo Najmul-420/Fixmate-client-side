@@ -1,10 +1,16 @@
 
 "use client";
 
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "react-toastify";
 
 import { Button } from "@/components/ui/button";
@@ -74,7 +80,26 @@ function SignInForm({ searchParams }: PageProps) {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  // Already signed-in users skip the form entirely.
+  useEffect(() => {
+    let cancelled = false;
+
+    authClient.getSession().then((session) => {
+      if (cancelled) return;
+      const sessionUser = session.data?.user as AuthSessionUser | undefined;
+      if (sessionUser && isUserRole(sessionUser.role)) {
+        router.replace(redirectTarget ?? dashboardPathForRole(sessionUser.role));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router, redirectTarget]);
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
@@ -82,6 +107,7 @@ function SignInForm({ searchParams }: PageProps) {
     event.preventDefault();
 
     setBusy(true);
+    setFormError("");
 
     try {
       // Step 1: Sign in using Better Auth.
@@ -91,7 +117,7 @@ function SignInForm({ searchParams }: PageProps) {
       });
 
       if (result.error) {
-        toast.error(
+        setFormError(
           getAuthErrorMessage(
             result.error,
             "Unable to sign in to FixMate."
@@ -112,7 +138,7 @@ function SignInForm({ searchParams }: PageProps) {
         !sessionUser ||
         !isUserRole(sessionUser.role)
       ) {
-        toast.error(
+        setFormError(
           "We couldn't verify your account role. Please try again or contact support."
         );
         return;
@@ -128,7 +154,7 @@ function SignInForm({ searchParams }: PageProps) {
 
       router.refresh();
     } catch (submitError) {
-      toast.error(
+      setFormError(
         getAuthErrorMessage(
           submitError,
           "Unable to sign in to FixMate."
@@ -217,16 +243,43 @@ function SignInForm({ searchParams }: PageProps) {
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
 
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    required
-                    disabled={busy}
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      className="pr-10"
+                      required
+                      disabled={busy}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      tabIndex={busy ? -1 : 0}
+                      disabled={busy}
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  {formError ? (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                      {formError}
+                    </p>
+                  ) : null}
                 </div>
 
                 {/* Submit Button */}
