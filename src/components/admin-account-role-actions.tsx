@@ -1,34 +1,37 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { fetchWithJwt } from "@/lib/fetch-with-jwt";
+
 type Props = {
   accountId: string;
   currentRole: string;
+  isSelf?: boolean;
 };
 
 export function AdminAccountRoleActions({
   accountId,
   currentRole,
+  isSelf = false,
 }: Props) {
   const router = useRouter();
   const [role, setRole] = useState(currentRole);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-
-  const isAdmin = currentRole === "admin";
+  const [error, setError] = useState("");
 
   async function handleSave() {
-    if (isAdmin || role === currentRole) return;
+    if (isSelf || role === currentRole) return;
 
     setLoading(true);
     setMessage("");
+    setError("");
 
     try {
-      const response = await fetch(
-        `/api/admin/accounts/${encodeURIComponent(accountId)}/role`,
+      const response = await fetchWithJwt(
+        `/api/admin/users/${encodeURIComponent(accountId)}/role`,
         {
           method: "PATCH",
           credentials: "include",
@@ -39,44 +42,57 @@ export function AdminAccountRoleActions({
         },
       );
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
       if (!response.ok) {
         throw new Error(
-          result.message || result.error || "Role update failed.",
+          result?.message || result?.error || "Role update failed.",
         );
       }
 
-      setMessage("Role updated successfully.");
+      setMessage("Role updated. The user must sign in again.");
       router.refresh();
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong.",
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error ? updateError.message : "Something went wrong.",
       );
     } finally {
       setLoading(false);
     }
   }
 
-  if (isAdmin) {
-    return <span className="text-muted-foreground">Protected</span>;
+  if (isSelf) {
+    return (
+      <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+        Your account
+        <span className="rounded-full border border-border bg-muted px-2 py-0.5">
+          Protected
+        </span>
+      </span>
+    );
   }
+
+  const selectId = `role-${accountId}`;
 
   return (
     <div className="flex min-w-52 flex-wrap items-center gap-2">
+      <label htmlFor={selectId} className="sr-only">
+        Account role
+      </label>
       <select
+        id={selectId}
         value={role}
         onChange={(event) => {
           setRole(event.target.value);
           setMessage("");
+          setError("");
         }}
         disabled={loading}
         className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
       >
         <option value="customer">Customer</option>
         <option value="technician">Technician</option>
+        <option value="admin">Admin</option>
       </select>
 
       <button
@@ -89,11 +105,14 @@ export function AdminAccountRoleActions({
       </button>
 
       {message ? (
-        <p className="w-full text-xs text-muted-foreground">
+        <p className="w-full text-xs text-emerald-600 dark:text-emerald-400">
           {message}
         </p>
+      ) : null}
+
+      {error ? (
+        <p className="w-full text-xs text-red-600 dark:text-red-400">{error}</p>
       ) : null}
     </div>
   );
 }
-
