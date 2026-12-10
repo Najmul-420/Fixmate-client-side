@@ -76,6 +76,7 @@ export async function listServices(params: {
   search?: string;
   category?: string;
   serviceMode?: string;
+  serviceArea?: string;
   sort?: string;
 }): Promise<ServicesListResult> {
   const query = new URLSearchParams();
@@ -85,6 +86,7 @@ export async function listServices(params: {
   if (params.search) query.append("search", params.search);
   if (params.category) query.append("category", params.category);
   if (params.serviceMode) query.append("serviceMode", params.serviceMode);
+  if (params.serviceArea) query.append("serviceArea", params.serviceArea);
   if (params.sort) query.append("sort", params.sort);
 
   const response = await fetch(`${API_BASE}/api/services?${query.toString()}`, {

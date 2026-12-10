@@ -31,6 +31,7 @@ type ParsedFilters = {
   q: string;
   category: string;
   serviceMode: string;
+  serviceArea: string;
   sort: string;
   page: number;
   limit: number;
@@ -45,6 +46,7 @@ function parseFilters(raw: SearchParams): ParsedFilters {
   const q = single("q").slice(0, 100);
   const category = single("category");
   const serviceMode = single("serviceMode").slice(0, 60);
+  const serviceArea = single("serviceArea").slice(0, 60);
   const sortRaw = single("sort");
   const sort = ["newest", "price-asc", "price-desc"].includes(sortRaw)
     ? sortRaw
@@ -57,6 +59,7 @@ function parseFilters(raw: SearchParams): ParsedFilters {
     q,
     category,
     serviceMode,
+    serviceArea,
     sort,
     page: Number.isInteger(pageNum) && pageNum > 0 ? pageNum : 1,
     limit:
@@ -71,6 +74,7 @@ function buildServicesHref(filters: ParsedFilters, overridePage?: number) {
   if (filters.q) query.set("q", filters.q);
   if (filters.category) query.set("category", filters.category);
   if (filters.serviceMode) query.set("serviceMode", filters.serviceMode);
+  if (filters.serviceArea) query.set("serviceArea", filters.serviceArea);
   if (filters.sort !== "newest") query.set("sort", filters.sort);
   if (filters.limit !== 6) query.set("limit", String(filters.limit));
   query.set("page", String(overridePage ?? filters.page));
@@ -171,6 +175,7 @@ async function ServicesCatalog({ filters }: { filters: ParsedFilters }) {
       q: filters.q,
       category: filters.category,
       serviceMode: filters.serviceMode,
+      serviceArea: filters.serviceArea,
       sort: filters.sort,
       page: filters.page,
       limit: filters.limit,
@@ -310,10 +315,10 @@ export default async function ServicesPage({
 
         <section className="mt-8 rounded-[24px] border border-border bg-card/80 p-5 shadow-[0_18px_40px_rgba(23,36,59,0.05)]">
           <form
-            key={`${filters.q}-${filters.category}-${filters.serviceMode}-${filters.sort}`}
+            key={`${filters.q}-${filters.category}-${filters.serviceMode}-${filters.serviceArea}-${filters.sort}`}
             action="/services"
             method="get"
-            className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(150px,1fr))_auto] xl:items-end"
+            className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(200px,1.5fr)_repeat(4,minmax(140px,1fr))_auto] xl:items-end"
           >
             <div className="space-y-2">
               <label htmlFor="q" className="text-sm font-medium text-foreground">
@@ -375,6 +380,23 @@ export default async function ServicesPage({
 
             <div className="space-y-2">
               <label
+                htmlFor="serviceArea"
+                className="text-sm font-medium text-foreground"
+              >
+                Service area
+              </label>
+              <input
+                id="serviceArea"
+                name="serviceArea"
+                defaultValue={filters.serviceArea}
+                maxLength={60}
+                placeholder="e.g. Dhaka"
+                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label
                 htmlFor="sort"
                 className="text-sm font-medium text-foreground"
               >
@@ -419,12 +441,14 @@ export default async function ServicesPage({
             <h2 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-foreground">
               {filters.category
                 ? `${filters.category} services`
-                : "Available services"}
+                : filters.serviceArea
+                  ? `Services in ${filters.serviceArea}`
+                  : "Available services"}
             </h2>
           </div>
 
           <Suspense
-            key={`${filters.q}-${filters.category}-${filters.serviceMode}-${filters.sort}-${filters.page}-${filters.limit}`}
+            key={`${filters.q}-${filters.category}-${filters.serviceMode}-${filters.serviceArea}-${filters.sort}-${filters.page}-${filters.limit}`}
             fallback={<ServicesSkeleton />}
           >
             <ServicesCatalog filters={filters} />

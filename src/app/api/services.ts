@@ -40,6 +40,7 @@ export interface ServiceQueryParams {
   search?: string;
   category?: string;
   serviceMode?: string;
+  serviceArea?: string;
   sort?: string;
   page?: number;
   limit?: number;
@@ -118,6 +119,8 @@ export async function getServicesResponse(
   if (params.category?.trim()) query.set("category", params.category.trim());
   if (params.serviceMode?.trim())
     query.set("serviceMode", params.serviceMode.trim());
+  if (params.serviceArea?.trim())
+    query.set("serviceArea", params.serviceArea.trim());
   if (params.sort) query.set("sort", params.sort);
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
