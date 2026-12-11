@@ -2,12 +2,19 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
+  Ban,
+  CalendarCheck2,
   CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
   CreditCard,
   Layers,
+  Loader2,
   ShieldCheck,
   Users,
   Wrench,
+  XCircle,
 } from "lucide-react";
 
 import { DashboardShell } from "@/components/dashboard-shell";
@@ -35,7 +42,10 @@ type AdminStats = {
   totalUsers?: number;
   totalTechnicians?: number;
   pendingServices?: number;
+  approvedServices?: number;
   totalServices?: number;
+  totalBookings?: number;
+  paidBookings?: number;
   totalRevenue?: number;
   bookingCounts?: Record<string, number>;
   paymentCounts?: Record<string, number>;
@@ -103,6 +113,19 @@ export default async function AdminDashboardPage() {
   const bookingCounts = stats.bookingCounts ?? {};
   const paymentCounts = stats.paymentCounts ?? {};
 
+  const totalServiceCount = Number(stats.totalServices) || 0;
+  const approvedServiceCount = Number(stats.approvedServices) || 0;
+  const pendingServiceCount = Number(stats.pendingServices) || 0;
+  const paidBookingCount = Number(stats.paidBookings) || 0;
+  const bookingCount = (status: BookingStatus) =>
+    Number(bookingCounts[status]) || 0;
+  const totalBookingCount =
+    Number(stats.totalBookings) ||
+    bookingOrder.reduce(
+      (sum, status) => sum + bookingCount(status),
+      0,
+    );
+
   const bookingChart = bookingOrder.map((status) => ({
     label: bookingStatusLabels[status],
     value: Number(bookingCounts[status]) || 0,
@@ -147,15 +170,15 @@ export default async function AdminDashboardPage() {
           />
           <StatCard
             label="Services"
-            value={stats.totalServices ?? 0}
-            hint={`${stats.pendingServices ?? 0} awaiting approval`}
+            value={totalServiceCount}
+            hint={`${approvedServiceCount} approved · ${pendingServiceCount} pending`}
             icon={Wrench}
             tone="indigo"
           />
           <StatCard
             label="Bookings"
-            value={bookings.length}
-            hint="All-time repair requests"
+            value={totalBookingCount}
+            hint={`${paidBookingCount} paid`}
             icon={CalendarClock}
             tone="amber"
           />
@@ -166,6 +189,90 @@ export default async function AdminDashboardPage() {
             icon={CreditCard}
             tone="emerald"
           />
+        </section>
+
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">
+              Service &amp; booking summary
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Live counts for service approvals and every booking state.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <StatCard
+              label="Total services"
+              value={totalServiceCount}
+              hint="All service listings"
+              icon={Layers}
+              tone="indigo"
+            />
+            <StatCard
+              label="Approved services"
+              value={approvedServiceCount}
+              hint="Visible to customers"
+              icon={BadgeCheck}
+              tone="emerald"
+            />
+            <StatCard
+              label="Pending services"
+              value={pendingServiceCount}
+              hint="Awaiting admin review"
+              icon={Clock3}
+              tone="amber"
+            />
+            <StatCard
+              label="Paid bookings"
+              value={paidBookingCount}
+              hint="Bookings with payment received"
+              icon={CreditCard}
+              tone="emerald"
+            />
+            <StatCard
+              label="Requested bookings"
+              value={bookingCount("requested")}
+              hint="New repair requests"
+              icon={ClipboardList}
+              tone="blue"
+            />
+            <StatCard
+              label="Accepted bookings"
+              value={bookingCount("accepted")}
+              hint="Technician accepted"
+              icon={CalendarCheck2}
+              tone="indigo"
+            />
+            <StatCard
+              label="In progress bookings"
+              value={bookingCount("in-progress")}
+              hint="Work currently ongoing"
+              icon={Loader2}
+              tone="amber"
+            />
+            <StatCard
+              label="Completed bookings"
+              value={bookingCount("completed")}
+              hint="Repair work finished"
+              icon={CheckCircle2}
+              tone="emerald"
+            />
+            <StatCard
+              label="Rejected bookings"
+              value={bookingCount("rejected")}
+              hint="Declined by technician"
+              icon={XCircle}
+              tone="rose"
+            />
+            <StatCard
+              label="Cancelled bookings"
+              value={bookingCount("cancelled")}
+              hint="Cancelled by customer"
+              icon={Ban}
+              tone="blue"
+            />
+          </div>
         </section>
 
         <section className="grid gap-6 lg:grid-cols-3">
