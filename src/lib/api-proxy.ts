@@ -46,6 +46,17 @@ export async function proxyApiRequest(request: Request, pathSegments: string[]) 
   headers.set("x-forwarded-host", incomingUrl.host);
   headers.set("x-forwarded-proto", incomingUrl.protocol.slice(0, -1));
 
+  // Preserve the real client IP that Vercel attached to the incoming request so
+  // Better Auth rate limiting and session metadata see the browser, not the
+  // Next.js server. The `cookie` header is already copied above, which keeps
+  // the Better Auth session flowing in both directions.
+  const forwardedFor =
+    headers.get("x-forwarded-for") || headers.get("x-real-ip");
+  if (forwardedFor) {
+    headers.set("x-forwarded-for", forwardedFor);
+    headers.set("x-real-ip", forwardedFor);
+  }
+
   const method = request.method.toUpperCase();
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
   let upstream: Response;

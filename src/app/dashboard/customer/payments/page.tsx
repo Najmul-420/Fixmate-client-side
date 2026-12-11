@@ -1,149 +1,280 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "react-toastify";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import {
+  DashboardDataError,
+  EmptyTable,
+} from "@/components/dashboard-states";
+import { DashboardShell } from "@/components/dashboard-shell";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { requireDashboardUser } from "@/lib/dashboard-auth";
+import { serverApi } from "@/lib/server-api";
 
-export default function CustomerPaymentsPage() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export const instant = false;
 
-  const [payments, setPayments] = useState<any[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
+type CustomerPayment = {
+  id: string;
+  bookingId: string;
+  serviceTitle: string;
+  technicianName: string;
+  technicianEmail?: string;
+  amount: number;
+  currency: string;
+  transactionId: string | null;
+  stripeSessionId?: string | null;
+  paymentStatus?: string;
+  status: string;
+  paidAt?: string | null;
+  date: string | null;
+};
+
+type PaymentsResponse = {
+  success?: boolean;
+  data?: CustomerPayment[];
+  total?: number;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+const PAGE_SIZE = 10;
+
+const paymentHeaders = [
+  "Transaction",
+  "Service",
+  "Technician",
+  "Amount",
+  "Date",
+  "Status",
+];
+
+function formatAmount(amount: number, currency: string) {
+  const code = (currency || "USD").toUpperCase();
+
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+    }).format(Number.isFinite(amount) ? amount : 0);
+  } catch {
+    return `${code} ${(Number.isFinite(amount) ? amount : 0).toFixed(2)}`;
+  }
+}
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function paymentStatusVariant(
+  status: string,
+): "success" | "muted" | "destructive" | "default" {
+  switch (status.toLowerCase()) {
+    case "paid":
+    case "succeeded":
+      return "success";
+    case "pending":
+    case "processing":
+      return "muted";
+    case "failed":
+    case "expired":
+    case "cancelled":
+    case "canceled":
+      return "destructive";
+    default:
+      return "default";
+  }
+}
+
+function paymentStatusLabel(status: string) {
+  if (!status) return "Pending";
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+}
+
+export default async function CustomerPaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const user = await requireDashboardUser("customer");
+  const raw = await searchParams;
+
+  const parsedPage = typeof raw.page === "string" ? Number(raw.page) : NaN;
+  const requestedPage =
+    Number.isFinite(parsedPage) && parsedPage > 0
+      ? Math.floor(parsedPage)
+      : 1;
+
+  let payments: CustomerPayment[] = [];
+  let pagination = {
+    page: requestedPage,
+    limit: PAGE_SIZE,
     total: 0,
     totalPages: 0,
-  });
-
-  const loadPayments = async (page = 1) => {
-    try {
-      const response = await fetch(
-        `/api/payments/history?page=${page}&limit=${10}`,
-        {
-          credentials: "include",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to load payments");
-      }
-
-      const result = await response.json();
-      setPayments(result.data);
-      setPagination({
-        page: result.pagination.page,
-        limit: result.pagination.limit,
-        total: result.pagination.total,
-        totalPages: result.pagination.totalPages,
-      });
-    } catch (error) {
-      toast.error("Failed to load payments");
-      console.error(error);
-    }
   };
+  let loadFailed = false;
 
-  useEffect(() => {
-    loadPayments(1);
-  }, []);
+  try {
+    const response = await serverApi<PaymentsResponse>(
+      `/api/payments/history?page=${requestedPage}&limit=${PAGE_SIZE}`,
+    );
+
+    payments = Array.isArray(response.data) ? response.data : [];
+    pagination = {
+      page: response.pagination?.page ?? requestedPage,
+      limit: response.pagination?.limit ?? PAGE_SIZE,
+      total: response.pagination?.total ?? response.total ?? payments.length,
+      totalPages:
+        response.pagination?.totalPages ??
+        (payments.length > 0 ? 1 : 0),
+    };
+  } catch (error) {
+    console.error("Failed to load customer payments.", error);
+    loadFailed = true;
+  }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Card className="p-6">
-        <CardHeader>
-          <CardTitle>Payment History</CardTitle>
-          <CardDescription>Your payment transactions</CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          {payments.length === 0 ? (
-            <p className="text-muted-foreground p-4">
-              No payment history found.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Transaction ID</TableHead>
-                  <TableHead>Booking</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payments.map((payment) => (
-                  <TableRow key={payment.id}>
-                    <TableCell>
-                      {payment.transactionId || "—"}
-                    </TableCell>
-                    <TableCell>
-                      {payment.bookingTitle || "—"}
-                    </TableCell>
-                    <TableCell>
-                      {payment.amount ? `$${payment.amount}` : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={payment.status === "succeeded" ? "success" : "default"}
-                      >
-                        {payment.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {payment.date ? new Date(payment.date).toLocaleDateString() : "—"}
-                    </TableCell>
+    <DashboardShell
+      user={user}
+      activeHref="/dashboard/customer/payments"
+      title="Payments"
+      description="Review every payment attempt tied to your bookings. Successful, pending, and expired transactions all appear here."
+    >
+      <div className="space-y-5">
+        {loadFailed ? (
+          <DashboardDataError feature="Payment history" />
+        ) : payments.length === 0 ? (
+          <EmptyTable
+            title="No payments yet"
+            description="Your payment transactions will appear here after you pay for a completed booking."
+            columns={paymentHeaders.length}
+            headers={paymentHeaders}
+          />
+        ) : (
+          <Card className="border-border bg-card/80">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {paymentHeaders.map((header) => (
+                      <TableHead key={header}>{header}</TableHead>
+                    ))}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                </TableHeader>
+                <TableBody>
+                  {payments.map((payment) => {
+                    const status =
+                      payment.paymentStatus || payment.status || "pending";
+                    const transactionId = payment.transactionId;
 
-          {/* Pagination */}
-          {pagination.total > 10 && (
-            <div className="mt-4 flex justify-center items-center">
-              {pagination.page > 1 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPagination((prev) => ({
-                    ...prev,
-                    page: Math.max(1, prev.page - 1),
-                  }))}
-                  disabled={pagination.page <= 1}
-                >
-                  Prev
-                </Button>
-              )}
+                    return (
+                      <TableRow key={payment.id}>
+                        <TableCell>
+                          {transactionId ? (
+                            <span
+                              className="font-medium text-foreground"
+                              title={transactionId}
+                            >
+                              {transactionId.length > 20
+                                ? `${transactionId.slice(0, 20)}…`
+                                : transactionId}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
 
-              <span className="mx-2 text-sm text-muted-foreground">
-                Page {pagination.page} of {pagination.totalPages}
+                        <TableCell>
+                          <p className="font-medium text-foreground">
+                            {payment.serviceTitle || "Repair service"}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Booking: {payment.bookingId || "—"}
+                          </p>
+                        </TableCell>
+
+                        <TableCell className="text-muted-foreground">
+                          {payment.technicianName || "—"}
+                        </TableCell>
+
+                        <TableCell className="font-semibold text-foreground">
+                          {formatAmount(payment.amount, payment.currency)}
+                        </TableCell>
+
+                        <TableCell className="text-muted-foreground">
+                          {formatDate(payment.date || payment.paidAt)}
+                        </TableCell>
+
+                        <TableCell>
+                          <Badge variant={paymentStatusVariant(status)}>
+                            {paymentStatusLabel(status)}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
+
+        {!loadFailed && pagination.totalPages > 1 ? (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {pagination.page > 1 ? (
+              <Link
+                href={`/dashboard/customer/payments?page=${pagination.page - 1}`}
+                className="rounded-full border border-border bg-card/80 px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-blue-500/40 hover:text-foreground"
+              >
+                Previous
+              </Link>
+            ) : (
+              <span className="rounded-full border border-border/60 px-4 py-1.5 text-sm text-muted-foreground/50">
+                Previous
               </span>
+            )}
 
-              {pagination.page < pagination.totalPages && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPagination((prev) => ({
-                    ...prev,
-                    page: Math.min(pagination.totalPages, prev.page + 1),
-                  }))}
-                  disabled={pagination.page >= pagination.totalPages}
-                >
-                  Next
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            <span className="text-sm text-muted-foreground">
+              Page {pagination.page} of {pagination.totalPages}
+            </span>
+
+            {pagination.page < pagination.totalPages ? (
+              <Link
+                href={`/dashboard/customer/payments?page=${pagination.page + 1}`}
+                className="rounded-full border border-border bg-card/80 px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-blue-500/40 hover:text-foreground"
+              >
+                Next
+              </Link>
+            ) : (
+              <span className="rounded-full border border-border/60 px-4 py-1.5 text-sm text-muted-foreground/50">
+                Next
+              </span>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </DashboardShell>
   );
 }
