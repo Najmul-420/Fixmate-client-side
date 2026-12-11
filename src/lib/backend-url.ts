@@ -3,6 +3,9 @@ const CANDIDATE_ENV_KEYS = [
   "BACKEND_URL",
   "NEXT_PUBLIC_FIXMATE_API_URL",
   "NEXT_PUBLIC_API_URL",
+  "NEXT_PUBLIC_BETTER_AUTH_URL",
+  "NEXT_PUBLIC_BASE_URL",
+  "BETTER_AUTH_URL",
 ] as const;
 
 function isLocalHost(value: string) {

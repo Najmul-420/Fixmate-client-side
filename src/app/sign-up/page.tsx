@@ -174,6 +174,7 @@ export default function SignUpPage() {
           uploadResponse = await fetch("/api/upload/profile-image", {
             method: "POST",
             body: formData,
+            credentials: "include",
           });
         } catch {
           toast.error(

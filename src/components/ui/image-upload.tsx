@@ -34,6 +34,7 @@ export function ImageUpload({
       const response = await fetch("/api/upload/profile-image", {
         method: "POST",
         body: formData,
+        credentials: "include",
       });
 
       if (!response.ok) {

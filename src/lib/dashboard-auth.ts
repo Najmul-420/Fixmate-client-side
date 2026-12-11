@@ -34,7 +34,15 @@ export async function getDashboardUserFromHeaders(
   sessionUrl.searchParams.set("disableCookieCache", "true");
 
   const response = await fetch(sessionUrl, {
-    headers: { cookie },
+    headers: {
+      cookie,
+      // The backend's requireSameOrigin middleware accepts allowlisted origins
+      // and same-host requests. Sending these keeps the server-to-server session
+      // lookup consistent with the /api proxy.
+      origin: new URL(backendOrigin).origin,
+      "x-forwarded-host": new URL(backendOrigin).host,
+      "x-forwarded-proto": new URL(backendOrigin).protocol.slice(0, -1),
+    },
     cache: "no-store",
   });
 

@@ -18,7 +18,8 @@ export function DashboardDataError({ feature }: { feature: string }) {
         {feature} could not be loaded.
       </p>
       <p className="mt-1 text-red-700/80 dark:text-red-300/80">
-        Check the MongoDB connection and try again. No sample data is being shown.
+        The dashboard API could not be reached. Check your connection and try
+        again. No sample data is being shown.
       </p>
     </div>
   );

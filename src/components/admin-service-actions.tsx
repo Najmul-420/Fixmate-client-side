@@ -18,6 +18,7 @@ export function AdminServiceActions({ serviceId }: { serviceId: string }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
+        credentials: "include",
       });
       const result = await response.json();
 
