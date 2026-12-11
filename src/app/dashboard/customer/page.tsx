@@ -73,7 +73,7 @@ export default async function CustomerDashboardPage() {
 
   const [bookingsResult, paymentsResult, profileResult] = await Promise.allSettled([
     serverApi<BookingResponse>("/api/bookings/my"),
-    serverApi<PaymentResponse>("/api/payments/history"),
+    serverApi<PaymentResponse>("/api/payments/history?limit=50"),
     serverApi<ProfileResponse>("/api/users/profile"),
   ]);
 
